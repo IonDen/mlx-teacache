@@ -72,7 +72,7 @@ Requires Python ≥ 3.11 and Apple Silicon. The `[mflux]` extra pulls in `mflux>
 
 ## From the mflux command line
 
-If you run mflux from the terminal rather than from Python, the `mflux-teacache` plugin adds a TeaCache version of the Z-Image command. It takes every option of `mflux-generate-z-image` and prints how many steps it skipped.
+If you run mflux from the terminal rather than from Python, the `mflux-teacache` plugin adds TeaCache versions of two mflux commands. Each takes every option of the command it mirrors and prints how many steps it skipped.
 
 Run `pip install mflux-teacache` in an environment that already has mflux. For a fresh setup, follow the [Install section of the plugin's README](https://github.com/mflux-community/mflux-plugins/tree/main/teacache#install).
 
@@ -81,7 +81,7 @@ pip install mflux-teacache
 mflux-generate-z-image-teacache --prompt "a lighthouse on a cliff at dusk" --steps 50 --guidance 4.0 --seed 42 -q 8
 ```
 
-It is the only command today, and it covers Z-Image base only. Before it loads weights, it refuses an unsupported or distilled model and a run with too few steps. It has no step-cache option, so mflux's own step cache never comes into play. It needs mflux 0.22 or newer and mlx-teacache 0.14.0 or newer. The [plugin's README](https://github.com/mflux-community/mflux-plugins/tree/main/teacache#readme) lists the options and versions.
+`mflux-generate-z-image-teacache` runs Z-Image base. `mflux-generate-qwen-teacache` runs Qwen-Image-2512. The Qwen command refuses `Qwen/Qwen-Image` and the mflux-community copies of it by name; you run the original checkpoint from Python. It cannot recognise the original weights in a local folder or another repo, so those run on the Qwen-Image-2512 settings with a warning. Before they load weights, both commands refuse a model they do not support and a run with too few steps. Neither has a step-cache option, so mflux's own step cache never comes into play. mflux-teacache 0.3.1 needs mflux 0.24 or newer and mlx-teacache 0.18.1 or newer. The [plugin's README](https://github.com/mflux-community/mflux-plugins/tree/main/teacache#readme) lists the options and versions.
 
 ## img2img
 

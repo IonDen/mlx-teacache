@@ -436,7 +436,7 @@ def test_build_backend_requirements_are_exactly_pinned() -> None:
     """Bug: `[build-system].requires` floating, so the release artefacts depend on the newest
     hatchling / hatch-vcs at tag time."""
     requires = _pyproject()["build-system"]["requires"]
-    assert sorted(requires) == ["hatch-vcs==0.5.0", "hatchling==1.32.4"]
+    assert sorted(requires) == ["hatch-vcs==0.5.0", "hatchling==1.33.0"]
 
 
 def test_publish_and_github_release_wait_for_verify_and_build() -> None:

@@ -117,7 +117,6 @@ def zimage(monkeypatch: pytest.MonkeyPatch) -> Any:
         return zi._Prelude(
             unified_in=mx.zeros((1, 3, 4)),
             freqs_cis=mx.zeros((3, 2)),
-            attn_mask=mx.ones((1, 3), dtype=mx.bool_),
             x_len=2,
             x_size=None,
         )

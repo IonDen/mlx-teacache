@@ -144,9 +144,7 @@ def _zimage_capture_forward(
     """
     pre = _zimage_prelude(transformer, latents, t_emb, cap_feats)
     signal_A = pre.unified_in[:, : pre.x_len]  # noise-refiner output (image-only)
-    h1 = transformer.layers[0](
-        x=pre.unified_in, attn_mask=pre.attn_mask, freqs_cis=pre.freqs_cis, t_emb=t_emb
-    )
+    h1 = transformer.layers[0](x=pre.unified_in, attn_mask=None, freqs_cis=pre.freqs_cis, t_emb=t_emb)
     signal_B = h1 - pre.unified_in  # first-main-layer residual (the runtime gate signal)
     main_out = _run_main_layers(transformer, h1, pre, t_emb, start=1)
     return {

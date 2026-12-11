@@ -316,21 +316,22 @@ KNOWN: dict[str, dict[str, str]] = {
 
 
 # A git install of mflux main keeps reporting the last release's version, so it cannot be judged by
-# KNOWN. It is held to this row instead: the fingerprints of the upstream commit reviewed on 2026-11-26,
-# 6aebc2d. Against 0.24.0 two targets moved, both in Z-Image. ZImage.generate_image builds its
-# generation_parameters metadata in a `_generation_parameters()` helper (PR 974, reviewed at 17b47e9) and now calls
-# `self._predict(self.transformer, compile_predict=not self.ssd_stream)` (PR 1021, --ssd-stream); ZImage._predict
-# takes that keyword and builds an uncompiled closure when it is False. The patch replaces _predict with an eager
-# closure and accepts compile_predict (patch.refuse_unknown_predict_keywords); the denoising loop and the callbacks
-# are unchanged. Bump it, commit and digests together, after reviewing a newer main. Applies to
-# git+URL installs only: an editable checkout writes `dir_info`, not `vcs_info`, and is judged by its version string
-# like a wheel.
+# KNOWN. It is held to this row instead: the fingerprints of the upstream commit reviewed on 2026-12-11,
+# 6fd387f. Against 0.24.0 three Z-Image targets differ: ZImageTransformer.__call__ (PR 1001: no attention masks,
+# `attn_mask=None` to every refiner and main layer; our copy follows), ZImage.generate_image (PR 974's metadata
+# helper and PR 1021's `compile_predict=` call) and ZImage._predict (takes that keyword; the eager _predict patch
+# accepts it). Against 6aebc2d, the commit reviewed before, only the first moved. Off the targets, PR 1029 makes
+# GenerationContext raise StopImageGenerationException before the loop, at a step boundary or before the after-loop
+# callbacks when mflux's CLI gets SIGTERM (a no-op outside that CLI); the generate_image wrapper's try/finally
+# handles it like any mid-loop exception. Bump it, commit and digests together, after reviewing a newer main.
+# Applies to git+URL installs only: an editable checkout writes `dir_info`, not `vcs_info`, and is judged by its
+# version string like a wheel.
 REVIEWED_MAIN: dict[str, Any] = {
-    "commit": "6aebc2d694938ddd0eeab4d0015ac395295b6396",
+    "commit": "6fd387f1b8a847936aabcad472698ebef708797f",
     "fingerprints": {
         "flux1.Transformer.__call__": "06ef78be1cd4e97c",
         "flux2.Flux2Transformer.__call__": "ba3f261b0a4bb536",
-        "z_image.ZImageTransformer.__call__": "600eb723a0529715",
+        "z_image.ZImageTransformer.__call__": "748f0667e137d3c7",
         "qwen.QwenTransformer.__call__": "c146cc8c49bcce09",
         "flux2.Flux2TransformerBlock.__call__": "ede07d21519550be",
         "flux2.Flux2Modulation.__call__": "634d78cbbe8dd7a5",

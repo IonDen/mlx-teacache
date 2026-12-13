@@ -424,11 +424,15 @@ def _needs(job: str) -> set[str]:
 
 def test_release_installs_uv_through_the_pinned_setup_action() -> None:
     """Bug: the release build running whatever `pip install uv` resolves that day, so the sdist and
-    wheel are built by an unpinned toolchain."""
+    wheel are built by an unpinned toolchain; or the uv download checked only against a checksum
+    fetched along with it, so a swapped archive with a matching checksum passes; or a uv already in
+    the runner's tool cache used without any check."""
     lines = _live_lines(_RELEASE_WORKFLOW)
     (idx,) = [i for i, ln in enumerate(lines) if "uses: astral-sh/setup-uv@" in ln]
     step = [ln.strip() for ln in _step_block(lines, idx)]
-    assert 'version: "0.11.2"' in step
+    assert 'version: "0.13.15"' in step
+    assert 'checksum: "fd5de59c5e2bb987ee79ecfc4176973a0ad0befa8a8833e2dbf09a17678a6c21"' in step
+    assert "require-checksums: true" in step
     assert not [ln for ln in lines if "pip install uv" in ln]
 
 

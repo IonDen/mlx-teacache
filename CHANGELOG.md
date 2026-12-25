@@ -7,6 +7,17 @@ Project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.18.2] — 2026-12-25
+
+Upgrade if you run mflux 0.25.0. Up to 0.18.1, `apply_teacache` warns once per process there that the mflux version is untested, and still patches the model; 0.18.2 does not warn. The offline test suite passes on mflux 0.25.0 with no model weights. Z-Image was also run on real weights (M1 Max 32 GB, mflux 0.25.0, MLX 0.32.5, 512x512, 8-bit, 50 steps, guidance 4.0, one run each). With the original weights (`Tongyi-MAI/Z-Image`), TeaCache skipped 13 of 50 steps, with SSIM 0.9901 against plain mflux. With the published 8-bit copy (`mflux-community/z-image-base-mflux-q8`), it skipped 12 of 50, with SSIM 0.9892. Two shorter 8-step checks, threshold-0 parity and the skip path, also passed on both (record: `_artifacts/parity/z-image-base_mflux-0.25.0_2026-12-25.json`). No other model was run on real weights on 0.25.0, and no speed was measured. The gate, the defaults, the coefficients, every published figure and the supported ranges are unchanged.
+
+### Changed
+- `apply_teacache` no longer warns that mflux 0.25.0 is untested. A newer release, 0.25.1 for example, still gets the warning.
+- mflux 0.25.0 dropped the attention masks in Z-Image. There, 0.18.1 still passes masks that let everything through; 0.18.2 passes none, as mflux does.
+
+### Documentation
+- From mflux 0.25.0, `quantize=` and `-q` can load a ready-made quantized copy from `mflux-community` instead of the original weights. The README, the benchmarks page and the Z-Image page now say so, and the last two show how to keep the original.
+
 ## [0.18.1] — 2026-11-26
 
 Upgrade before you move to the first mflux release that includes mflux pull request [#1021](https://github.com/mflux-community/mflux/pull/1021). That change was merged into mflux's main branch on 2026-11-25 and is in no release yet; the newest release is 0.24.0. With 0.18.0, every Z-Image generation with TeaCache fails with a `TypeError` on that mflux, before its first denoising step. The offline test suite passes on mflux 0.24.0, and in CI it also passes against mflux's main branch, which carries the change. A check reads mflux's source and fails if the call no longer fits the patch. The gate, the defaults, the coefficients, every skip decision and every published number are unchanged. Nothing was measured for this release and nothing was run on real weights.

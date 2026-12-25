@@ -7,11 +7,12 @@ them. A change upstream to any of those bodies is invisible off the real-weights
 parity lane, so this test pins an AST fingerprint of each one per mflux version.
 
 On red: either a fingerprinted function moved (diff it against the copy that feeds on
-it, re-verify on real weights, then record a row for that version), or the installed
-mflux is an unrecorded release older than the newest row. A release newer than every
-row passes while its functions match the newest row or the reviewed mflux main commit
-(REVIEWED_MAIN); a git install of mflux is judged against REVIEWED_MAIN. This is
-a heads-up, not proof of breakage."""
+it, run the real-weights parity tests of the models that use it, then record a row for
+that version), or the installed mflux is an unrecorded version whose number is not newer
+than the newest row. That includes a pre-release of a recorded release (0.25.0rc1 counts
+as 0.25.0). A release newer than every row passes while its functions match the newest
+row or the reviewed mflux main commit (REVIEWED_MAIN); a git install of mflux is judged
+against REVIEWED_MAIN. This is a heads-up, not proof of breakage."""
 
 import importlib
 from importlib.metadata import version
@@ -310,6 +311,31 @@ KNOWN: dict[str, dict[str, str]] = {
         "flux2.Flux2Klein._predict": "bffa1bd25b24cacd",
         "z_image.ZImage.generate_image": "88204535dc85b78e",
         "z_image.ZImage._predict": "016c64c92ceefbdf",
+        "qwen.QwenImage.generate_image": "9e6846e3f5ed09bb",
+    },
+    # 0.25.0, fingerprinted 2026-12-25 from the installed release: eleven equal 0.24.0. The three that moved are all
+    # Z-Image, and all equal REVIEWED_MAIN below. ZImageTransformer.__call__ builds no attention masks any more and
+    # passes `attn_mask=None` to every refiner and main layer; the masks were all-True, and our copy passes None too.
+    # ZImage.generate_image calls `self._predict(self.transformer, compile_predict=not self.ssd_stream)` and takes its
+    # metadata from a new helper. ZImage._predict accepts that keyword and returns the uncompiled closure when it is
+    # False. Off these fourteen targets, ZImageAttention can run QK norm and RoPE in one fused Metal kernel; the copy
+    # calls mflux's own layers, so it follows. Z-Image ran on real weights on 2026-12-25 (mlx 0.32.5): the three tests
+    # of tests/test_parity_z_image.py passed on the original weights and on the published 8-bit copy, record
+    # _artifacts/parity/z-image-base_mflux-0.25.0_2026-12-25.json. No other model ran on real weights on 0.25.0.
+    "0.25.0": {
+        "flux1.Transformer.__call__": "06ef78be1cd4e97c",
+        "flux2.Flux2Transformer.__call__": "ba3f261b0a4bb536",
+        "z_image.ZImageTransformer.__call__": "748f0667e137d3c7",
+        "qwen.QwenTransformer.__call__": "c146cc8c49bcce09",
+        "flux2.Flux2TransformerBlock.__call__": "ede07d21519550be",
+        "flux2.Flux2Modulation.__call__": "634d78cbbe8dd7a5",
+        "qwen.QwenTransformerBlock.__call__": "57a729e7440e6e76",
+        "qwen.QwenTransformerBlock._modulate": "112f10214c4791bf",
+        "flux1.Flux1.generate_image": "879f66c3de7a0b52",
+        "flux2.Flux2Klein.generate_image": "e9e087f0c835ada7",
+        "flux2.Flux2Klein._predict": "bffa1bd25b24cacd",
+        "z_image.ZImage.generate_image": "0f58ac0d9f35cc5f",
+        "z_image.ZImage._predict": "09a1c99925ad1929",
         "qwen.QwenImage.generate_image": "9e6846e3f5ed09bb",
     },
 }

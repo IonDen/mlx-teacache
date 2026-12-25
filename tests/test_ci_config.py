@@ -159,7 +159,7 @@ def test_readme_quotes_only_the_extra_mflux_range() -> None:
 def test_mflux_requirement_is_a_verified_floor_with_no_upper_bound() -> None:
     """Bug: a `,<0.26` ceiling is left on (or comes back to) one surface, the [mflux] extra, the test-mflux group,
     the CI newest-mflux install or the README, so pip refuses the next mflux release and the daily newest-mflux job
-    never tests it. Also catches a floor raised past NEWEST_VERIFIED_MFLUX (`mflux>=0.25` while 0.24.0 is the newest
+    never tests it. Also catches a floor raised past NEWEST_VERIFIED_MFLUX (`mflux>=0.26` while 0.25.0 is the newest
     verified), which would admit only releases this version was never verified on."""
     from mlx_teacache._mflux_versions import NEWEST_VERIFIED_MFLUX, release_tuple
 

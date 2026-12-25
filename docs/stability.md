@@ -86,7 +86,7 @@ Dependencies have a floor, never a ceiling. A newer mflux installs, and `apply_t
 
 Raising the mflux, MLX or Python floor is a minor release, and its CHANGELOG entry names the last mlx-teacache version that supports the old floor.
 
-The base install asks for MLX 0.31 or newer with no upper bound. On an `[mflux]` install, mflux decides the MLX version (for mflux 0.24 that is 0.32, below 0.33). The test suite runs on the MLX that mflux 0.24 installs.
+The base install asks for MLX 0.31 or newer with no upper bound. On an `[mflux]` install, mflux decides the MLX version (for mflux 0.24 that is 0.32, below 0.33, and mflux 0.25.0 asks for the same on macOS). The test suite runs on the MLX that mflux 0.25 installs.
 
 ## What a parity pass means
 

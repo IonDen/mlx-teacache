@@ -395,7 +395,7 @@ PredictFactory = Callable[[Any], PredictFn]
 def make_teacache_predict_factory(handle: Any) -> PredictFactory:
     """Return a callable assignable to `flux._predict`. Mflux will call it
     as `predict = self._predict(self.transformer)` at the top of each
-    generate_image (a `compile_predict=` keyword, as mflux main passes it to
+    generate_image (a `compile_predict=` keyword, as mflux 0.25.0 passes it to
     Z-Image, is accepted and ignored)."""
     from mlx_teacache.errors import MissingGenerationContextError
     from mlx_teacache.integrations.mflux.patch import refuse_unknown_predict_keywords

@@ -49,6 +49,8 @@ generated.image.save("apple.png")
 
 The first run downloads the weights; per-model timings are on the [benchmarks page](https://github.com/IonDen/mlx-teacache/blob/main/docs/benchmarks.md). Every supported model is wrapped the same way; [`docs/variants/`](https://github.com/IonDen/mlx-teacache/tree/main/docs/variants) has each constructor and recipe. Qwen-Image at 4-bit and 768 by 768 pixels is at the limit of the GPU memory a 32 GB Mac gives. That was measured on the original Qwen-Image checkpoint ([record](https://github.com/IonDen/mlx-teacache/blob/main/docs/variants/qwen-image.md#benchmark)); the Qwen-Image-2512 peak is not recorded.
 
+From mflux 0.25.0, with one of mflux's own model names, `quantize=` (`-q` on the command line) loads a ready-made quantized copy from `mflux-community` when one is published for that level. There are two exceptions. If only the complete original is already on disk, mflux uses that. With a LoRA, mflux by default merges it into the original weights before quantizing, so it loads the original even when the copy is on disk. A full repo name or a path passed as `model_path` (`--model`) is loaded as given. Our speed figures come from the original weights; see [which weights mflux loads](https://github.com/IonDen/mlx-teacache/blob/main/docs/benchmarks.md#which-weights-mflux-loads).
+
 ## Install
 
 ```bash
@@ -58,15 +60,15 @@ uv add "mlx-teacache[mflux]"
 ```
 
 ```bash
-pip install "mlx-teacache[mflux]==0.18.1"  # pin for reproducibility
+pip install "mlx-teacache[mflux]==0.18.2"  # pin for reproducibility
 ```
 
 Requires Python ≥ 3.11 and Apple Silicon. The `[mflux]` extra pulls in `mflux>=0.24`. Version notes:
 
-- mlx-teacache 0.18.1 has no upper bound on mflux. A newer mflux installs and is patched but untested, and `apply_teacache` warns until it is. [docs/stability.md](https://github.com/IonDen/mlx-teacache/blob/main/docs/stability.md) describes what 1.0 will promise.
+- mlx-teacache 0.18.2 has no upper bound on mflux. A release newer than 0.25.0 (0.25.1, for example) installs and is patched but untested, and `apply_teacache` warns until it is. [docs/stability.md](https://github.com/IonDen/mlx-teacache/blob/main/docs/stability.md) describes what 1.0 will promise.
 - mflux 0.24 needs Pillow 13, which fixes a critical Pillow security advisory ([GHSA-5x8w-8jj5-q52h](https://github.com/advisories/GHSA-5x8w-8jj5-q52h); Pillow 12.3 and older are affected). The `[mflux]` extra therefore installs the fixed Pillow. The base install pulls in neither mflux nor Pillow.
 - Python 3.10 and mflux 0.17.5 through 0.23.x are no longer supported. If you need either, stay on the 0.14 line: `pip install "mlx-teacache[mflux]<0.15"`. Its last release, 0.14.1, runs on mflux 0.24 but warns that it is untested there.
-- mflux 0.24 needs MLX 0.32 (below 0.33), torch 2.13 or newer, opencv-python, Pillow 13 or newer and Python 3.11 or newer.
+- mflux 0.24 needs MLX 0.32 (below 0.33), torch 2.13 or newer, opencv-python, Pillow 13 or newer and Python 3.11 or newer. On macOS, mflux 0.25.0 asks for the same MLX range, and for the same torch, Pillow and Python.
 - For mlx-taef's live preview, use mlx-taef 0.9.0 or later. `mlx-teacache[mflux]` and `mlx-taef[mflux]>=0.9.0` install together.
 - From mflux 0.19 on, the `qwen-image` alias loads `Qwen/Qwen-Image-2512`, which has its own variant, so `apply_teacache` does not warn about it. The original `Qwen/Qwen-Image` loads only from Python, with `ModelConfig.from_name("Qwen/Qwen-Image")`; the command line, any `model_path` and any mirror resolve to 2512. Qwen-Image-2.1 (mflux 0.20 and later, non-commercial) is not supported, and `apply_teacache` raises `IncompatibleModelError` for it.
 
@@ -217,7 +219,7 @@ The [limitations page](https://github.com/IonDen/mlx-teacache/blob/main/docs/lim
 
 - img2img reuses the txt2img coefficients.
 - FLUX.2 output is close to plain mflux's but not bit-identical, even at threshold 0.
-- On an mflux newer than 0.24.0 (0.24.1 included), `apply_teacache` emits a `TeaCacheUntestedMfluxWarning` once per process and still patches the model. If a run fails or looks wrong there, open an issue with both version numbers.
+- On an mflux newer than 0.25.0 (0.25.1 included), `apply_teacache` emits a `TeaCacheUntestedMfluxWarning` once per process and still patches the model. If a run fails or looks wrong there, open an issue with both version numbers.
 - On FLUX.1 and Qwen-Image the wrapper replaces `flux.transformer` with a proxy that the parent model's parameter tree does not reach. While it is active, `flux.parameters()`, `nn.quantize(flux)` or `flux.update(...)` on the parent can miss the transformer. Use `flux.transformer.parameters()` directly, or call `handle.restore()` first. Calls on the transformer itself work: `flux.transformer.load_weights(...)`, `set_dtype`, `eval()` and `nn.quantize(flux.transformer)`.
 - When mflux's memory saver drops the transformer after the denoising loop (`model.transformer = None`), TeaCache keeps no copy, so a later `handle.restore()` leaves `flux.transformer` as `None`, the state plain mflux leaves.
 

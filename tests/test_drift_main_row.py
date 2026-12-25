@@ -126,6 +126,13 @@ def test_an_unrecorded_release_inside_the_span_fails_even_if_it_matches_main() -
     assert len(failures) == 1 and "0.20.0 has no verified row" in failures[0]
 
 
+def test_a_prerelease_of_the_newest_recorded_release_fails_even_if_its_functions_match() -> None:
+    """Bug: `drift_reference` compares with `>=` instead of `>`, so 0.21.0rc1, which has no row of its own, counts as
+    newer than 0.21.0 and passes on that row."""
+    failures = drift_failures_for_install("0.21.0rc1", None, {"f": "old", "g": "same"}, _KNOWN, _MAIN)
+    assert len(failures) == 1 and "0.21.0rc1 has no verified row" in failures[0]
+
+
 def test_reviewed_main_has_the_same_labels_as_every_release_row() -> None:
     """Bug: a target added to one table and not the other, so main is silently held to fewer functions."""
     labels = set(REVIEWED_MAIN["fingerprints"])

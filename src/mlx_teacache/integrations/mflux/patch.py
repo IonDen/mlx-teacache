@@ -185,7 +185,7 @@ def refuse_unknown_predict_keywords(pipeline: str, unknown: dict[str, Any]) -> N
     """The one check behind both `_predict` factories (FLUX.2 Klein and Z-Image), called with the keywords left
     after `compile_predict`.
 
-    mflux 0.24 calls `self._predict(self.transformer)`; mflux main (from 6aebc2d, Z-Image) calls
+    mflux 0.24 calls `self._predict(self.transformer)`, and FLUX.2 Klein still does on 0.25.0; Z-Image on 0.25.0 calls
     `self._predict(self.transformer, compile_predict=not self.ssd_stream)` on every generation. The factories accept
     compile_predict and ignore it: TeaCache's closure is always eager (no mx.compile), because the gate decides in
     Python on every step, and an eager closure is also what mflux asks for with compile_predict=False, when
@@ -227,10 +227,10 @@ def install_predict_patch(
 ) -> TeaCacheHandle:
     """Register and wrap in one transaction, then assign `flux._predict = make_factory(session)` last.
 
-    mflux calls the factory as `predict = self._predict(self.transformer)` inside `generate_image` (mflux main adds
-    `compile_predict=`; see `refuse_unknown_predict_keywords`). The assignment is the last mutation, so it sits
-    outside the transaction. `restore()` puts back (or deletes) the `_predict` instance attribute and restores
-    `generate_image`; the callback is unsubscribed as a finalizer."""
+    mflux calls the factory as `predict = self._predict(self.transformer)` inside `generate_image` (since mflux
+    0.25.0, Z-Image adds `compile_predict=`; see `refuse_unknown_predict_keywords`). The assignment is the last
+    mutation, so it sits outside the transaction. `restore()` puts back (or deletes) the `_predict` instance
+    attribute and restores `generate_image`; the callback is unsubscribed as a finalizer."""
     session = _new_session(rule, skip_first_n_steps=skip_first_n_steps, skip_last_n_steps=skip_last_n_steps)
     # The guard callback raises at the first step of a generate_image that never called the factory. The proxy
     # strategy (install_proxy_patch) registers the plain callback: the guard does not cover FLUX.1 or Qwen-Image.

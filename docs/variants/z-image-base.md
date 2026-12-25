@@ -13,6 +13,18 @@ flux = ZImage(quantize=8, model_config=ModelConfig.z_image())
 
 Z-Image base and Z-Image Turbo are the same `ZImage` class, distinguished by `model_config.aliases` (base: `["z-image", "zimage"]`; turbo: `["z-image-turbo", "zimage-turbo"]`). The detector matches base only; Turbo is not a registered variant and falls through to `IncompatibleModelError`.
 
+## Weights on mflux 0.25.0
+
+The speed, memory and sweep figures on this page come from the original weights (`Tongyi-MAI/Z-Image`), on mflux releases before 0.25.0. From mflux 0.25.0, `ZImage(quantize=8, model_config=ModelConfig.z_image())` loads the published 8-bit copy, `mflux-community/z-image-base-mflux-q8`, unless only the complete original is already on disk. `-q 8` on the command line does the same. With a LoRA, mflux by default merges it into the original weights before quantizing, so it loads the original even when the copy is on disk. TeaCache's speed on the copy has not been measured.
+
+A full repo name or a path passed as `model_path` (`--model`) is loaded as given. To keep the original and quantize it while loading, name the full repo:
+
+```python
+flux = ZImage(quantize=8, model_config=ModelConfig.z_image(), model_path="Tongyi-MAI/Z-Image")
+```
+
+On the command line, pass `--model Tongyi-MAI/Z-Image`.
+
 ## Recipe + defaults
 
 - Default recipe: 50 steps, `guidance=4.0` (CFG), quantize=8

@@ -113,7 +113,7 @@ def apply_teacache(
 
     for variant_id, entry in _REGISTRY.items():
         if entry["matches"](flux):
-            # mflux main can build a model with SSD streaming (each transformer block's weights loaded around its
+            # mflux 0.25.0 can build a model with SSD streaming (each transformer block's weights loaded around its
             # call); TeaCache is not verified with it. Refused for every variant before anything is patched and
             # before any variant-level warning. getattr: releases before the option (0.24) have no such attribute.
             if getattr(flux, "ssd_stream", False):

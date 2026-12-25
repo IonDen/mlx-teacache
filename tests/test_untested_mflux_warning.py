@@ -79,6 +79,14 @@ def test_verified_or_older_mflux_does_not_warn(installed_mflux, installed: str) 
     assert caught == []
 
 
+def test_mflux_0_25_0_does_not_warn(installed_mflux) -> None:
+    """Bug: NEWEST_VERIFIED_MFLUX stays at (or goes back to) "0.24.0", so a user on mflux 0.25.0 is told that it was
+    not verified."""
+    installed_mflux("0.25.0")
+    caught, _ = _apply()
+    assert caught == []
+
+
 def test_without_mflux_installed_apply_neither_warns_nor_fails(installed_mflux) -> None:
     """Bug: on an install without mflux the version check raises or warns before a duck-typed model is patched."""
     installed_mflux(None)

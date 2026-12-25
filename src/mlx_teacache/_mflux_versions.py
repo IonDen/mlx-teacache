@@ -9,11 +9,13 @@ from importlib.metadata import PackageNotFoundError, version
 
 from mlx_teacache.errors import TeaCacheUntestedMfluxWarning
 
-# The newest mflux release verified here: its row was recorded from the release's sources and the
-# test suite ran against it; the real-weights tests run when a copied forward changes what it
-# computes. The [mflux] extra has a floor and no upper bound: a newer mflux installs and runs, and
-# apply_teacache warns once per process that it was not verified on it.
-NEWEST_VERIFIED_MFLUX = "0.24.0"
+# The newest mflux release verified here: its row in tests/test_mflux_forward_drift.py was recorded
+# from the release's sources and the test suite ran against it. When a fingerprinted function has
+# moved, the real-weights parity tests of the models that use it run before the row is recorded.
+# When none has moved, the drift test passes on the new release without a row of its own. The row
+# and this constant move together. The [mflux] extra has a floor and no upper bound: a newer mflux
+# installs and runs, and apply_teacache warns once per process that it was not verified on it.
+NEWEST_VERIFIED_MFLUX = "0.25.0"
 
 _LEADING_RELEASE = re.compile(r"\d+(?:\.\d+)*")
 

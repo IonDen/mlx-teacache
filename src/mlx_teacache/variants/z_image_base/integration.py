@@ -105,7 +105,7 @@ class _Prelude:
 
 def _zimage_prelude(transformer: Any, latents: mx.array, t_emb: mx.array, cap_feats: mx.array) -> _Prelude:
     """Patchify -> image embed + noise refiner -> caption embed + context refiner
-    -> unify. The prelude of mflux main's ZImageTransformer.__call__ since PR 1001
+    -> unify. The prelude of ZImageTransformer.__call__ since mflux 0.25.0
     (no taps); mflux up to 0.24.0 passes all-True masks at the same calls, which
     gives the same attention."""
     ZImageTransformer = type(transformer)
@@ -121,7 +121,7 @@ def _zimage_prelude(transformer: Any, latents: mx.array, t_emb: mx.array, cap_fe
     x_emb = mx.where(x_pad_mask[:, None], transformer.x_pad_token, x_emb)
     x_freqs_cis = transformer.rope_embedder(x_pos_ids)
     x_emb = mx.expand_dims(x_emb, axis=0)
-    # No attention mask, as mflux main since PR 1001: every mask here was all-True.
+    # No attention mask, as in mflux since 0.25.0: every mask here was all-True.
     for layer in transformer.noise_refiner:
         x_emb = layer(x=x_emb, attn_mask=None, freqs_cis=x_freqs_cis, t_emb=t_emb)
 
@@ -311,7 +311,7 @@ PredictFactory = Callable[[Any], PredictFn]
 def make_teacache_predict_factory(handle: Any) -> PredictFactory:
     """Return a callable assignable to `flux._predict`. mflux calls it as
     `predict = self._predict(self.transformer)` at the top of generate_image
-    (mflux main adds `compile_predict=`, accepted and ignored).
+    (since mflux 0.25.0 with `compile_predict=`, accepted and ignored).
     Returns an EAGER closure (no mx.compile) so the per-step gate runs every step."""
     from mlx_teacache.errors import MissingGenerationContextError
     from mlx_teacache.integrations.mflux.patch import refuse_unknown_predict_keywords

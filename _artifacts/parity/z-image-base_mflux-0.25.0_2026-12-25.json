@@ -1,0 +1,279 @@
+{
+  "variant": "z-image-base",
+  "test_file": "tests/test_parity_z_image.py",
+  "example_command": "HF_HUB_OFFLINE=1 uv run pytest tests/test_parity_z_image.py -m parity -v",
+  "hardware": {
+    "chip": "Apple M1 Max",
+    "memory_gb": 32,
+    "macos": "27.3"
+  },
+  "recipe": {
+    "height": 512,
+    "width": 512,
+    "guidance": 4.0,
+    "seed": 42,
+    "num_inference_steps": {
+      "test_cfg_parity_at_threshold_zero": 8,
+      "test_skip_path_engages_and_produces_finite_latent": 8,
+      "test_image_quality_ssim_at_default_threshold": 50
+    },
+    "rel_l1_thresh": {
+      "test_cfg_parity_at_threshold_zero": 0.0,
+      "test_skip_path_engages_and_produces_finite_latent": 0.5,
+      "test_image_quality_ssim_at_default_threshold": 0.12
+    }
+  },
+  "notes": [
+    "One run per weight set.",
+    "The times are not a speed measurement.",
+    "mlx-teacache was the main branch at commit 7d2d5e2 with one local commit on top, which only moved MLX from 0.32.2 to 0.32.5 in the lock file. repo.commit is that local commit, so it is not in the public history.",
+    "Both test processes crashed at exit, after all three tests had passed.",
+    "mflux's own choice of weights was bypassed: each run gave mflux the folder of the downloaded snapshot named under weights. The command alone leaves that choice to mflux, so it can load other weights.",
+    "example_command is not the exact command of these runs. They used the same test file through a small local pytest plugin that passed the snapshot folder and wrote down the values, without pytest's cache provider and with a wall limit of 3600 s.",
+    "The mlx-teacache version names commit 7d2d5e2 with a date suffix because the environment was installed while the lock change was still uncommitted. The tests ran after the commit, on a clean tree."
+  ],
+  "runs": {
+    "original": {
+      "started_at": "2026-12-25T18:53:15+01:00",
+      "ended_at": "2026-12-25T19:04:29+01:00",
+      "versions": {
+        "python": "3.12.12",
+        "mflux": "0.25.0",
+        "mlx": "0.32.5",
+        "mlx-taef": "0.9.0",
+        "mlx-teacache": "0.18.2.dev15+g7d2d5e2b8.d20261225"
+      },
+      "repo": {
+        "commit": "bb3078abd4b5aca847890cd99cf36b7791e0d21a",
+        "dirty": false
+      },
+      "weights": {
+        "repo": "Tongyi-MAI/Z-Image",
+        "commit": "04cc4abb7c5069926f75c9bfde9ef43d49423021",
+        "quantization_bits": 8
+      },
+      "tests": {
+        "test_cfg_parity_at_threshold_zero": {
+          "outcome": "passed",
+          "seconds": 149.583,
+          "setup_seconds": 7.198,
+          "message": null,
+          "cosines": [
+            1.0
+          ],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.0,
+              "skipped": 0,
+              "computed": 8,
+              "forced": 0,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": null,
+          "latents": [
+            {
+              "mode": "plain",
+              "finite": true
+            },
+            {
+              "mode": "teacache",
+              "finite": true
+            },
+            {
+              "mode": "plain",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": true
+        },
+        "test_skip_path_engages_and_produces_finite_latent": {
+          "outcome": "passed",
+          "seconds": 37.137,
+          "setup_seconds": 0.0,
+          "message": null,
+          "cosines": [],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.5,
+              "skipped": 2,
+              "computed": 4,
+              "forced": 2,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": null,
+          "latents": [
+            {
+              "mode": "teacache",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": null
+        },
+        "test_image_quality_ssim_at_default_threshold": {
+          "outcome": "passed",
+          "seconds": 479.069,
+          "setup_seconds": 0.0,
+          "message": null,
+          "cosines": [],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.12,
+              "skipped": 13,
+              "computed": 35,
+              "forced": 2,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": 0.9901171950883961,
+          "latents": [
+            {
+              "mode": "plain",
+              "finite": true
+            },
+            {
+              "mode": "teacache",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": null
+        }
+      },
+      "fused_kernel": {
+        "switched_off": false,
+        "teacache": {
+          "returned_arrays": 3603,
+          "returned_none": 0
+        },
+        "plain": {
+          "returned_arrays": 204,
+          "returned_none": 0
+        },
+        "note": "Calls of fused_qk_norm_rope from the Z-Image attention. Under TeaCache the step runs eagerly, so the count is of real calls. Plain mflux compiles its step on this Mac (M1 Max), so its count is of traces, not of steps."
+      },
+      "mlx_peak_memory_gib": 16.12
+    },
+    "published_q8_copy": {
+      "started_at": "2026-12-25T19:04:37+01:00",
+      "ended_at": "2026-12-25T19:13:56+01:00",
+      "versions": {
+        "python": "3.12.12",
+        "mflux": "0.25.0",
+        "mlx": "0.32.5",
+        "mlx-taef": "0.9.0",
+        "mlx-teacache": "0.18.2.dev15+g7d2d5e2b8.d20261225"
+      },
+      "repo": {
+        "commit": "bb3078abd4b5aca847890cd99cf36b7791e0d21a",
+        "dirty": false
+      },
+      "weights": {
+        "repo": "mflux-community/z-image-base-mflux-q8",
+        "commit": "8a2ba71f8eac8eeea22cc1d58003a1e75f8cc468",
+        "quantization_bits": 8
+      },
+      "tests": {
+        "test_cfg_parity_at_threshold_zero": {
+          "outcome": "passed",
+          "seconds": 124.256,
+          "setup_seconds": 7.875,
+          "message": null,
+          "cosines": [
+            1.0000001192092896
+          ],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.0,
+              "skipped": 0,
+              "computed": 8,
+              "forced": 0,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": null,
+          "latents": [
+            {
+              "mode": "plain",
+              "finite": true
+            },
+            {
+              "mode": "teacache",
+              "finite": true
+            },
+            {
+              "mode": "plain",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": true
+        },
+        "test_skip_path_engages_and_produces_finite_latent": {
+          "outcome": "passed",
+          "seconds": 27.571,
+          "setup_seconds": 0.0,
+          "message": null,
+          "cosines": [],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.5,
+              "skipped": 2,
+              "computed": 4,
+              "forced": 2,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": null,
+          "latents": [
+            {
+              "mode": "teacache",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": null
+        },
+        "test_image_quality_ssim_at_default_threshold": {
+          "outcome": "passed",
+          "seconds": 398.37,
+          "setup_seconds": 0.0,
+          "message": null,
+          "cosines": [],
+          "handles": [
+            {
+              "rel_l1_thresh": 0.12,
+              "skipped": 12,
+              "computed": 36,
+              "forced": 2,
+              "numerical_miss": 0
+            }
+          ],
+          "ssim": 0.9892221151390775,
+          "latents": [
+            {
+              "mode": "plain",
+              "finite": true
+            },
+            {
+              "mode": "teacache",
+              "finite": true
+            }
+          ],
+          "plain_before_after_equal": null
+        }
+      },
+      "fused_kernel": {
+        "switched_off": false,
+        "teacache": {
+          "returned_arrays": 3662,
+          "returned_none": 0
+        },
+        "plain": {
+          "returned_arrays": 204,
+          "returned_none": 0
+        },
+        "note": "Calls of fused_qk_norm_rope from the Z-Image attention. Under TeaCache the step runs eagerly, so the count is of real calls. Plain mflux compiles its step on this Mac (M1 Max), so its count is of traces, not of steps."
+      },
+      "mlx_peak_memory_gib": 10.643
+    }
+  }
+}

@@ -7,6 +7,9 @@ Project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- For contributors: `scripts/bench_speedup.py` now loads the weights, encodes the prompt and runs a discarded 4-step warm-up before the clock starts, so it times denoising and decoding. It always loads the original weights by their full repo name, and the report names the repo and commit it read. It records the memory peak of the generation beside that of the whole process. The report schema is now 5, its seconds are not comparable with those of older reports, and `compile_avoidance_ratio` is now `vanilla_over_nogate_ratio`. No published figure changed.
+
 ## [0.18.2] — 2026-12-25
 
 Upgrade if you run mflux 0.25.0. Up to 0.18.1, `apply_teacache` warns once per process there that the mflux version is untested, and still patches the model; 0.18.2 does not warn. The offline test suite passes on mflux 0.25.0 with no model weights. Z-Image was also run on real weights (M1 Max 32 GB, mflux 0.25.0, MLX 0.32.5, 512x512, 8-bit, 50 steps, guidance 4.0, one run each). With the original weights (`Tongyi-MAI/Z-Image`), TeaCache skipped 13 of 50 steps, with SSIM 0.9901 against plain mflux. With the published 8-bit copy (`mflux-community/z-image-base-mflux-q8`), it skipped 12 of 50, with SSIM 0.9892. Two shorter 8-step checks, threshold-0 parity and the skip path, also passed on both (record: `_artifacts/parity/z-image-base_mflux-0.25.0_2026-12-25.json`). No other model was run on real weights on 0.25.0, and no speed was measured. The gate, the defaults, the coefficients, every published figure and the supported ranges are unchanged.

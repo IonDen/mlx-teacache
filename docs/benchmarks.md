@@ -24,7 +24,7 @@ Measured on an M1 Max with 32 GB, against plain mflux, at each model's default t
 
 Skipped steps set a limit on each speedup: the number of steps divided by the number still computed. FLUX.1 dev's 1.30×⁶ comes entirely from the 6 skipped steps, and the wrapper alone gains nothing on mflux 0.24: the no-gate run, which computes every step, took the same time as plain mflux (89.46 s both). It is under its 1.32× limit (footnote ⁶ has the arithmetic). An older 1.57× from mflux 0.18.0 was above that limit and is kept only as history in the same footnote. Krea's 1.62×⁷ is above its 1.56× limit (footnote ⁷).
 
-Each speedup is the median of three runs, each in a fresh process; [Benchmarks](#benchmarks) has the full recipe and a command to reproduce every row. Image similarity to plain mflux (SSIM, where 1.0 means identical) was 0.985 and 0.993 for the two Klein base runs (recorded in `_artifacts/v0.12.0_klein_base_ssim.json`). The threshold sweeps for Qwen-Image, Qwen-Image-2512, Z-Image and Krea also measured image similarity. Each has a record under `_artifacts/sweeps/`, and the per-variant notes below give the figures. FLUX.1 dev passes the test suite's SSIM floor of 0.80 across five prompts. On mflux 0.19 and later the `qwen-image` name loads Qwen-Image-2512, which has its own calibration but no speed measurement yet.
+Each speedup is the median of three runs, each in a fresh process; [Benchmarks](#benchmarks) has the full recipe, and [Reproduce a row](#reproduce-a-row) has the commands and says what they time. Image similarity to plain mflux (SSIM, where 1.0 means identical) was 0.985 and 0.993 for the two Klein base runs (recorded in `_artifacts/v0.12.0_klein_base_ssim.json`). The threshold sweeps for Qwen-Image, Qwen-Image-2512, Z-Image and Krea also measured image similarity. Each has a record under `_artifacts/sweeps/`, and the per-variant notes below give the figures. FLUX.1 dev passes the test suite's SSIM floor of 0.80 across five prompts. On mflux 0.19 and later the `qwen-image` name loads Qwen-Image-2512, which has its own calibration but no speed measurement yet.
 
 ## Threshold sweep for FLUX.1 dev
 
@@ -115,9 +115,24 @@ History, the 1.57× run. Measured 2026-08-15 under the subprocess-per-rep harnes
 
 ⁷ `flux1-krea-dev` at 28 steps, `guidance=4.5`, 512×512, q4, per-variant default `rel_l1_thresh=0.30`. Measured 2026-09-05 under the subprocess-per-rep harness (mflux 0.18.0). The record is `_artifacts/v0.11.0_bench_krea_dev.json`. It has no date field (the date comes from its chunk timestamps), names commit 040056a, notes uncommitted changes in the working tree without listing files, and has no MLX version field; MLX 0.31.2 per the lock file at 040056a. The run started 43 seconds before that commit was made, and the commit before the run still had FLUX.1-dev's coefficients and a 0.20 default, so this variant's own coefficients and 0.30 default were not committed when the run started. `scripts/` and `src/` are identical at 040056a and at e5bd1da, the commit that added the record, on the pull-request branch (public in [PR #35](https://github.com/IonDen/mlx-teacache/pull/35)). mflux 0.22.0 restored a bias in the model's last layer, which changes FLUX.1's images slightly, so the figure holds for mflux 0.18.0. Result: **1.62× combined** as the median of three cold reps (vanilla 125.3 s → gated 77.2 s). The gated run was about 1.57× faster than the no-gate run; the no-gate wrapper's 1.03× over plain mflux is within the rep-to-rep range, and mflux does not `mx.compile` the FLUX.1 predict step, so there is no compile path to avoid. 10 of the 26 active steps skipped in every rep (the table's `10 / 28` counts nominal steps), never two in a row. Ten skipped steps out of 28 leave 18 computed, so they can give at most about 1.56× (28/18); the 1.62× and the 1.57× are both above that, and the record does not say why. The three TeaCache reps were 77.2 / 79.6 / 66.5 s: one was much faster than the other two, against 125.3 / 129.3 / 123.9 s for plain mflux. This row will be measured again. The default sits at the knee of a threshold sweep recorded in `_artifacts/sweeps/flux1-krea-dev_2026-09-05.json`; the variant page lists what that record leaves out. Peak memory 11.1 GiB. Full report: `_artifacts/v0.11.0_bench_krea_dev.json`. Reproduce with `uv run python scripts/bench_speedup.py --variant krea-dev --three-way --reps 3 --report out.json`.
 
-The published figures were made on the mflux versions named for them above. On mflux 0.25.0, these commands can load a quantized copy instead of the original weights (the original Qwen-Image checkpoint is not affected), and the report still names the original repo. To repeat a row on the original weights, use that row's mflux version, or have only the complete original on disk.
+### Reproduce a row
 
-Reproduce any row:
+`scripts/bench_speedup.py` now times something else than it did for these rows. That goes for every command for it on this page, including the "Reproduce with" lines in the footnotes.
+
+Every row in the table above timed the first generation of a fresh process, so its seconds include loading the weights and encoding the prompt. The script now loads the weights, encodes the prompt and generates a 4-step warm-up image that it discards. Only then does the clock start, and it covers denoising and decoding. The new seconds (report schema 5) are not comparable with the published ones.
+
+The conditions also take turns going first now, and for Klein 9B, Klein base 9B and both Qwen-Image checkpoints the text encoders are freed once the prompt is encoded. The script always loads the original weights by their full repo name, also on mflux 0.25.0, and its report names the repo and commit it read. The report also states the speedup the skipped steps would give if every step cost the same, and names any ratio above it as a reason to look closer. On FLUX.2 Klein and Z-Image the ratio to plain mflux can be slightly above it in a sound run, because the wrapper also leaves mflux's compilation out. The memory peak of the generation is recorded beside that of the whole process. The report also says when the order of the runs may have moved a ratio.
+
+To time a row the way it was timed, run the script as it was at the tag `v0.18.2`, for example:
+
+```bash
+git checkout v0.18.2
+uv run python scripts/bench_speedup.py --variant klein-base-9b --three-way --reps 3 --report out.json
+```
+
+The published figures were made on the mflux versions named for them above. On mflux 0.25.0, that older script can load a quantized copy instead of the original weights (the original Qwen-Image checkpoint is not affected), and its report still names the original repo. To repeat a row on the original weights, use that row's mflux version, or have only the complete original on disk.
+
+The same recipes with the current script:
 
 ```bash
 uv run python scripts/bench_speedup.py --variant qwen           # 50-step Qwen-Image under CFG (g=4.0, 768x768)
@@ -131,7 +146,9 @@ uv run python scripts/bench_speedup.py --variant flux1-dev --three-way --reps 3 
 uv run python scripts/bench_speedup.py --variant krea-dev       # 28-step FLUX.1 Krea [dev] (g=4.5)
 ```
 
-For the three-way decomposition (vanilla / wrapped-no-gate / wrapped-gated), add `--three-way --reps 3 --report out.json`. This is how the v0.10.0 rows above were produced.
+For the three-way decomposition (vanilla / wrapped-no-gate / wrapped-gated), add `--three-way --reps 3 --report out.json`. The v0.10.0 rows above were produced with these flags, by the older script.
+
+Two more recipes have no measurement yet: `--variant qwen-2512` (768x768) and `--variant klein-base-9b --portrait` (768x1024).
 
 ### How the speedup happens
 

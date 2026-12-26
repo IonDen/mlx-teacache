@@ -2,6 +2,9 @@
 
 from typing import Any
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
+
 # Vendored from https://github.com/ali-vilab/TeaCache/blob/main/TeaCache4FLUX/teacache_flux.py
 # License: Apache-2.0. See NOTICE for attribution.
 #
@@ -31,6 +34,20 @@ COEFFICIENTS: tuple[float, float, float, float, float] = (
 )
 
 DEFAULT_THRESH: float = 0.20
+
+# The fit, where it came from and its operating point, as one record: what apply() gates with.
+BUILTIN: BuiltinFit = BuiltinFit(
+    coefficients=COEFFICIENTS,
+    provenance=Provenance(
+        source="builtin",
+        revision="upstream-flux-v1",
+        calibration_dataset="upstream ali-vilab TeaCache (no in-repo calibration)",
+        reference_url="https://github.com/ali-vilab/TeaCache/blob/main/TeaCache4FLUX/teacache_flux.py",
+        default_thresh=DEFAULT_THRESH,
+    ),
+    default_thresh=DEFAULT_THRESH,
+    calibrated_range=None,
+)
 
 RECIPES: dict[str, dict[str, Any]] = {
     "default": {"num_inference_steps": 25, "guidance": 3.5},

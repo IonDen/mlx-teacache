@@ -18,8 +18,11 @@ real go/no-go.
 
 from typing import Any
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
+
 # Origin-constrained polyfit (trailing 0.0 = poly(0) = 0). Stored verbatim;
-# do not hand-edit. New calibrations bump the integration's provenance revision.
+# do not hand-edit. New calibrations bump the provenance revision in BUILTIN below.
 COEFFICIENTS: tuple[float, float, float, float, float] = (
     -898.9907628349583,
     367.7086118008557,
@@ -43,6 +46,28 @@ CALIBRATED_RANGE: tuple[float, float] = (0.027887196237753466, 0.259141208835676
 # the headline speedup is the 3-rep bench (_artifacts/v0.10.0_bench_z_image.json;
 # the earlier v0.7.0 report is _artifacts/_bench_z_image_v0_7_0.json).
 DEFAULT_THRESH: float = 0.12
+
+# The fit, where it came from and its operating point, as one record: what apply() gates with.
+BUILTIN: BuiltinFit = BuiltinFit(
+    coefficients=COEFFICIENTS,
+    provenance=Provenance(
+        source="builtin",
+        revision="in-repo-2026-05-31-origin-signalB",
+        calibration_dataset=(
+            "10 prompts (7 fit / 3 held-out) × 50 steps × seed=42, M1 Max 32GB, q8, "
+            "512x512, guidance=4.0 (CFG), origin-constrained polyfit"
+        ),
+        fit_metric=(
+            "constrained-LSQ R^2 on consecutive-step (signal-B first-main-layer-residual, "
+            "worst-branch main_out) rel-L1 pairs (poly(0)=0)"
+        ),
+        fit_metric_value=0.3997548048012458,
+        reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_z_image.py",
+        default_thresh=DEFAULT_THRESH,
+    ),
+    default_thresh=DEFAULT_THRESH,
+    calibrated_range=CALIBRATED_RANGE,
+)
 
 RECIPES: dict[str, dict[str, Any]] = {
     "default": {"num_inference_steps": 50, "guidance": 4.0},

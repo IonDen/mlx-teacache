@@ -13,7 +13,7 @@ from collections.abc import Callable
 from typing import Any, TypedDict, cast
 
 from mlx_teacache._kernel.coefficients import validate_custom
-from mlx_teacache._kernel.resolve import ThreshPolicy
+from mlx_teacache._kernel.resolve import BuiltinFit, ThreshPolicy
 from mlx_teacache.errors import CalibrationError, TeaCacheValueError
 from mlx_teacache.variants._checkpoint import is_calibrated_checkpoint
 
@@ -134,6 +134,38 @@ def checkpoint_is_calibrated(entry: _RegistryEntry, model_config: object) -> boo
     return bool(entry["is_calibrated_checkpoint"](model_config, entry["hf_model_id"]))
 
 
+def _validate_builtin(config: object, coefficients: object, *, variant_id: str) -> BuiltinFit:
+    """The config module's BUILTIN calibration, or a CalibrationError naming the variant when it is missing or
+    disagrees with the COEFFICIENTS, DEFAULT_THRESH or CALIBRATED_RANGE constant beside it (a config that declares
+    no CALIBRATED_RANGE needs a BUILTIN without a range)."""
+    builtin = getattr(config, "BUILTIN", None)
+    if not isinstance(builtin, BuiltinFit):
+        raise CalibrationError(
+            variant_id=variant_id,
+            reason=f"config.py BUILTIN must be a BuiltinFit, got {type(builtin).__name__}",
+        )
+    if builtin.coefficients != coefficients:
+        raise CalibrationError(
+            variant_id=variant_id,
+            reason=f"BUILTIN coefficients {builtin.coefficients!r} differ from COEFFICIENTS {coefficients!r}",
+        )
+    default_thresh = getattr(config, "DEFAULT_THRESH", None)
+    if builtin.default_thresh != default_thresh:
+        raise CalibrationError(
+            variant_id=variant_id,
+            reason=f"BUILTIN default_thresh {builtin.default_thresh!r} differs from "
+            f"DEFAULT_THRESH {default_thresh!r}",
+        )
+    calibrated_range = getattr(config, "CALIBRATED_RANGE", None)
+    if builtin.calibrated_range != calibrated_range:
+        raise CalibrationError(
+            variant_id=variant_id,
+            reason=f"BUILTIN calibrated_range {builtin.calibrated_range!r} differs from "
+            f"CALIBRATED_RANGE {calibrated_range!r}",
+        )
+    return builtin
+
+
 def _build_one(full: str, subname: str) -> tuple[str, _RegistryEntry]:
     """Import + validate a single variant subpackage. Any failure is surfaced as
     a CalibrationError naming the subpackage, so one broken variant can't take
@@ -161,7 +193,7 @@ def _build_one(full: str, subname: str) -> tuple[str, _RegistryEntry]:
     except TeaCacheValueError as e:
         raise CalibrationError(variant_id=variant_id, reason=str(e)) from e
 
-    default_thresh = cast("float | None", getattr(config, "DEFAULT_THRESH", None))
+    builtin = _validate_builtin(config, coeffs, variant_id=variant_id)
 
     matches_config, model_names, checkpoint_check = _detect_contract(detect, meta, variant_id=variant_id)
     return variant_id, _RegistryEntry(
@@ -172,7 +204,7 @@ def _build_one(full: str, subname: str) -> tuple[str, _RegistryEntry]:
         hf_model_id=str(meta["hf_model_id"]),
         is_calibrated_checkpoint=checkpoint_check,
         load_integration=_make_lazy_loader(full),
-        default_thresh=default_thresh,
+        default_thresh=builtin.default_thresh,
         non_distilled=meta["non_distilled"],
         thresh_policy=_thresh_policy(variant_id),
     )

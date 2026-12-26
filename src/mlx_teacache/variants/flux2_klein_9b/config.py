@@ -2,6 +2,9 @@
 
 from typing import Any
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
+
 # Derived in-repo by scripts/calibrate_flux2.py --variant klein-9b
 # --fit-mode origin on 2026-05-16: 10 prompts × 8 steps × seed=42 on
 # M1 Max 32GB, bf16, guidance=1.0, 512×512, vanilla forward (no caching).
@@ -27,6 +30,23 @@ COEFFICIENTS: tuple[float, float, float, float, float] = (
 )
 
 DEFAULT_THRESH: float | None = None  # distilled gate doesn't engage; use package fallback 0.20
+
+# The fit, where it came from and its operating point, as one record: what apply() gates with.
+BUILTIN: BuiltinFit = BuiltinFit(
+    coefficients=COEFFICIENTS,
+    provenance=Provenance(
+        source="builtin",
+        revision="in-repo-2026-05-16-origin",
+        calibration_dataset=(
+            "10 prompts × 8 steps × seed=42, M1 Max 32GB, bf16, 512x512, guidance=1.0, origin-constrained polyfit"
+        ),
+        fit_metric="constrained-LSQ R^2 on 70 consecutive-step (mod_in, body_out) rel-L1 pairs (poly(0)=0)",
+        fit_metric_value=0.4710289350635284,
+        reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_flux2.py",
+    ),
+    default_thresh=DEFAULT_THRESH,
+    calibrated_range=None,
+)
 
 RECIPES: dict[str, dict[str, Any]] = {
     "default": {"num_inference_steps": 8, "guidance": 1.0},

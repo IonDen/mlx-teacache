@@ -24,9 +24,8 @@ from typing import Any, cast
 
 import mlx.core as mx
 
-from mlx_teacache._kernel.coefficients import Provenance
 from mlx_teacache._kernel.gate import gate_step
-from mlx_teacache._kernel.resolve import BuiltinFit, resolve_rule
+from mlx_teacache._kernel.resolve import resolve_rule
 from mlx_teacache._kernel.step import (
     cache_residuals,
     check_signal_shape,
@@ -39,24 +38,7 @@ from mlx_teacache._kernel.step import (
 from mlx_teacache.handle import TeaCacheHandle
 from mlx_teacache.integrations.mflux.patch import install_predict_patch
 
-from .config import CALIBRATED_RANGE, COEFFICIENTS, DEFAULT_THRESH
-
-_PROVENANCE = Provenance(
-    source="builtin",
-    revision="in-repo-2026-05-31-origin-signalB",
-    calibration_dataset=(
-        "10 prompts (7 fit / 3 held-out) × 50 steps × seed=42, M1 Max 32GB, q8, "
-        "512x512, guidance=4.0 (CFG), origin-constrained polyfit"
-    ),
-    fit_metric=(
-        "constrained-LSQ R^2 on consecutive-step (signal-B first-main-layer-residual, "
-        "worst-branch main_out) rel-L1 pairs (poly(0)=0)"
-    ),
-    fit_metric_value=0.3997548048012458,
-    reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_z_image.py",
-    default_thresh=DEFAULT_THRESH,
-)
-
+from .config import BUILTIN
 
 # ---------- Re-walk of ZImageTransformer.__call__ (transformer.py:57-139). ----------
 # Mirrors the calibration capture forward, split so the
@@ -380,13 +362,6 @@ def make_teacache_predict_factory(handle: Any) -> PredictFactory:
 
 # ---------- apply() ----------
 
-_BUILTIN = BuiltinFit(
-    coefficients=COEFFICIENTS,
-    provenance=_PROVENANCE,
-    default_thresh=DEFAULT_THRESH,
-    calibrated_range=CALIBRATED_RANGE,
-)
-
 
 def apply(
     flux: Any,
@@ -404,7 +379,7 @@ def apply(
     rule = resolve_rule(
         rel_l1_thresh=rel_l1_thresh,
         coefficients=coefficients,
-        builtin=_BUILTIN,
+        builtin=BUILTIN,
         policy="fallback-for-caller-coefficients",
     )
     return install_predict_patch(

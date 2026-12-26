@@ -3,35 +3,21 @@ differs. mflux imported lazily (the registry loads this only after detect.matche
 
 from typing import Any
 
-from mlx_teacache._kernel.coefficients import Provenance
 from mlx_teacache.handle import TeaCacheHandle
 from mlx_teacache.integrations.mflux.forward_qwen import QwenCalibration, apply_qwen
 
-from .config import CALIBRATED_RANGE, COEFFICIENTS, DEFAULT_THRESH, META
+from .config import BUILTIN, META
 
-_PROVENANCE = Provenance(
-    source="builtin",
-    revision="in-repo-2026-10-20-origin-signalA-768-50-2512",
-    calibration_dataset=(
-        "10 prompts (7 fit / 3 held-out) x 50 steps x seed=42, M1 Max 32GB, q4, "
-        "768x768, guidance=4.0 (CFG), origin-constrained polyfit, chunked per-prompt; "
-        "Qwen/Qwen-Image-2512 revision 25468b98e3276ca6700de15c6628e51b7de54a26, mflux 0.23.0"
-    ),
-    fit_metric=(
-        "constrained-LSQ R^2 on consecutive-step Signal-A (modulated block-0 input, "
-        "worst-branch body_out) rel-L1 pairs (poly(0)=0)"
-    ),
-    fit_metric_value=0.8183,
-    reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_qwen.py",
-    default_thresh=DEFAULT_THRESH,
-)
+# The Qwen forward needs both values; BuiltinFit allows None for either.
+assert BUILTIN.calibrated_range is not None
+assert BUILTIN.default_thresh is not None
 
 CALIBRATION_2512 = QwenCalibration(
     variant_id=META["variant_id"],
-    coefficients=COEFFICIENTS,
-    calibrated_range=CALIBRATED_RANGE,
-    default_thresh=DEFAULT_THRESH,
-    provenance=_PROVENANCE,
+    coefficients=BUILTIN.coefficients,
+    calibrated_range=BUILTIN.calibrated_range,
+    default_thresh=BUILTIN.default_thresh,
+    provenance=BUILTIN.provenance,
     hf_model_id=META["hf_model_id"],
 )
 

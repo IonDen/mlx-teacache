@@ -10,6 +10,8 @@ import types
 
 import pytest
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
 from mlx_teacache.errors import CalibrationError
 from mlx_teacache.variants import _build_one, _validate_meta
 
@@ -49,6 +51,12 @@ _VALID_CONFIG = types.SimpleNamespace(
     META={"variant_id": "phantom", "display_name": "Phantom", "license": "L", "non_distilled": True},
     COEFFICIENTS=(0.0, 0.0, 0.0, 1.0, 0.0),
     DEFAULT_THRESH=0.2,
+    BUILTIN=BuiltinFit(
+        coefficients=(0.0, 0.0, 0.0, 1.0, 0.0),
+        provenance=Provenance(source="builtin", default_thresh=0.2),
+        default_thresh=0.2,
+        calibrated_range=None,
+    ),
 )
 
 
@@ -125,6 +133,7 @@ def test_build_one_carries_non_distilled_into_the_entry(monkeypatch, flag) -> No
         META={**_VALID_CONFIG.META, "non_distilled": flag, "hf_model_id": "someone/phantom"},
         COEFFICIENTS=_VALID_CONFIG.COEFFICIENTS,
         DEFAULT_THRESH=0.2,
+        BUILTIN=_VALID_CONFIG.BUILTIN,
     )
     detect = types.SimpleNamespace(
         matches=lambda f: False, matches_config=lambda c, k: False, MODEL_NAMES=("p",)

@@ -90,10 +90,11 @@ def _generate_one(flux, prompt: str, *, num_steps: int, height: int, width: int,
 
 
 def _generate_flux1(variant: str) -> None:
+    from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
-    model_name = variant.removeprefix("flux1-")
-    flux = Flux1.from_name(model_name, quantize=4)
+    config = ModelConfig.dev() if variant == "flux1-dev" else ModelConfig.schnell()
+    flux = Flux1(quantize=4, model_config=config, model_path=config.model_name)
     flux.freeze()
 
     guidance = 3.5 if variant == "flux1-dev" else 0.0
@@ -118,7 +119,8 @@ def _generate_flux2(variant: str) -> None:
     if variant != "flux2-klein-4b":
         raise ValueError(f"Only flux2-klein-4b is supported in v0.1, got {variant}")
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_4b())
+    config = ModelConfig.flux2_klein_4b()
+    flux = Flux2Klein(quantize=4, model_config=config, model_path=config.model_name)
     flux.freeze()
 
     out_root = Path(__file__).parent / "reference" / variant

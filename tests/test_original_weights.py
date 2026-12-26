@@ -353,10 +353,14 @@ def _bench_speedup(variant: str) -> Run:
     def run(_tmp: Path, _patch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> dict[str, Any]:
         import bench_speedup as script
 
-        _patch.setattr(script, "_make_memory_saver", lambda *_a: SimpleNamespace())
+        # no tokenizer and no encoder to encode with; test_bench_speedup_worker.py covers the encoding
+        for step in ("precompute_prompt", "assert_prompt_cache_hit"):
+            _patch.setattr(script, step, lambda *_a: None)
         script._worker_main(
             SimpleNamespace(  # type: ignore[arg-type]
                 variant=variant,
+                portrait=False,
+                expect_checkpoint=None,
                 condition="vanilla",
                 rep=0,
                 cap_gb=20,
@@ -500,6 +504,7 @@ _WORKERS: list[tuple[str, Run, str]] = [
     ("bench_speedup krea-dev", _bench_speedup("krea-dev"), _FLUX1 + "Krea-dev"),
     ("bench_speedup z-image", _bench_speedup("z-image"), "Tongyi-MAI/Z-Image"),
     ("bench_speedup qwen", _bench_speedup("qwen"), "Qwen/Qwen-Image"),
+    ("bench_speedup qwen-2512", _bench_speedup("qwen-2512"), "Qwen/Qwen-Image-2512"),
     ("bench_klein distilled", _bench_klein("distilled"), _KLEIN + "4B"),
     ("bench_klein base", _bench_klein("base"), _KLEIN + "base-4B"),
     ("calibrate_flux1 capture", _calibrate_flux1_capture, _FLUX1 + "dev"),

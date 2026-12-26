@@ -1,4 +1,4 @@
-"""mflux model loading for the comparison harness: staged eager load, pre-encoded prompts, encoders freed.
+"""mflux model loading for the comparison and speedup harnesses: staged eager load, pre-encoded prompts, encoders freed.
 
 mflux loads weights lazily (mx.load mmap + nn.quantize, no eval), so the harness evaluates them before its timers.
 The order matters for memory: text encoders first, then the prompt is encoded and evaluated, then (where the recipe
@@ -8,7 +8,7 @@ everything at once would hold Qwen's bf16 text encoder (~16 GB, never quantized)
 
 import gc
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, Protocol
 
 from _comparison_recipes import Recipe
 from _original_weights import original_repo
@@ -16,7 +16,23 @@ from _qwen_config import qwen_original_config
 
 ENCODER_ATTRS: tuple[str, ...] = ("clip_text_encoder", "t5_text_encoder", "text_encoder")
 DENOISER_ATTRS: tuple[str, ...] = ("transformer", "vae")
-_CACHE_LOADERS = ("flux1-dev", "flux1-krea-dev", "qwen-image-original")
+_FLUX1_LOADERS = ("flux1-dev", "flux1-krea-dev", "flux1-schnell")
+_KLEIN_LOADERS = ("klein-4b", "klein-9b", "klein-base-4b", "klein-base-9b")
+_QWEN_LOADERS = ("qwen-image-original", "qwen-image-2512")
+_CACHE_LOADERS = (*_FLUX1_LOADERS, *_QWEN_LOADERS)
+
+
+class PromptRecipe(Protocol):
+    """What the prompt helpers below read: a comparison ``Recipe``, or the recipe of ``bench_speedup.py``."""
+
+    @property
+    def slug(self) -> str: ...
+    @property
+    def loader(self) -> str: ...
+    @property
+    def guidance(self) -> float: ...
+    @property
+    def negative_prompt(self) -> str | None: ...
 
 
 def load_model(recipe: Recipe) -> Any:
@@ -104,10 +120,10 @@ def _cached_call(result: Any, key: dict[str, Any], label: str) -> Callable[..., 
     return _call
 
 
-_NEGATIVE_PROMPT_GENERATE_LOADERS: tuple[str, ...] = ("z-image", "qwen-image-original")
+_NEGATIVE_PROMPT_GENERATE_LOADERS: tuple[str, ...] = ("z-image", *_QWEN_LOADERS)
 
 
-def generate_kwargs_for(recipe: Recipe) -> dict[str, Any]:
+def generate_kwargs_for(recipe: PromptRecipe) -> dict[str, Any]:
     """``generate_image`` kwargs carrying the recipe's negative prompt.
 
     Only Z-Image's and Qwen's ``generate_image`` accept ``negative_prompt``. FLUX.1/Krea's signature accepts
@@ -119,10 +135,10 @@ def generate_kwargs_for(recipe: Recipe) -> dict[str, Any]:
     return {}
 
 
-_NO_NEGATIVE_ROUTE_LOADERS: tuple[str, ...] = ("flux1-dev", "flux1-krea-dev")
+_NO_NEGATIVE_ROUTE_LOADERS: tuple[str, ...] = _FLUX1_LOADERS
 
 
-def negative_used_for(recipe: Recipe) -> bool:
+def negative_used_for(recipe: PromptRecipe) -> bool:
     """Whether the recipe's negative prompt, if any, actually reaches the model.
 
     False when unset. Qwen-Image's own combine (``neg + guidance * (pos - neg)``) always runs both
@@ -134,17 +150,19 @@ def negative_used_for(recipe: Recipe) -> bool:
     unreachable in a real run)."""
     if not recipe.negative_prompt:
         return False
-    if recipe.loader == "qwen-image-original":
+    if recipe.loader in _QWEN_LOADERS:
         return recipe.guidance != 1.0
     if recipe.guidance <= 1.0:
         return False
     return recipe.loader not in _NO_NEGATIVE_ROUTE_LOADERS
 
 
-def precompute_prompt(flux: Any, recipe: Recipe, prompt: str) -> None:
+def precompute_prompt(flux: Any, recipe: PromptRecipe, prompt: str) -> None:
+    """Encode ``prompt`` now, so that every later ``generate_image`` with it finds the result: in mflux's own prompt
+    cache (FLUX.1, Qwen-Image) or behind the pipeline's encode method (FLUX.2 Klein, Z-Image)."""
     import mlx.core as mx
 
-    if recipe.loader in ("flux1-dev", "flux1-krea-dev"):
+    if recipe.loader in _FLUX1_LOADERS:
         if recipe.negative_prompt is not None:
             raise ValueError(f"{recipe.slug}: a negative prompt is not supported for FLUX.1/Krea")
         from mflux.models.flux.model.flux_text_encoder.prompt_encoder import PromptEncoder
@@ -158,8 +176,8 @@ def precompute_prompt(flux: Any, recipe: Recipe, prompt: str) -> None:
             clip_text_encoder=flux.clip_text_encoder,
         )
         mx.eval(embeds)
-    elif recipe.loader in ("klein-base-4b", "klein-base-9b"):
-        # mflux always calls _encode_prompt_pair(negative_prompt=" ") (flux2_klein.py:76-80; hard-coded). We
+    elif recipe.loader in _KLEIN_LOADERS:
+        # mflux always calls _encode_prompt_pair(negative_prompt=" ") (hard-coded in Flux2Klein.generate_image). We
         # encode with the recipe's real negative but key the override on what mflux will actually call with,
         # so the real negative's embeddings are served under that call.
         encode_key = {
@@ -176,11 +194,11 @@ def precompute_prompt(flux: Any, recipe: Recipe, prompt: str) -> None:
             "prompt": prompt,
             "negative_prompt": recipe.negative_prompt,
             "guidance": recipe.guidance,
-        }  # z_image.py:97-101
+        }  # as ZImage.generate_image calls it
         result = flux._encode_prompts(**key)
         mx.eval([x for x in result if x is not None])
         flux._encode_prompts = _cached_call(result, key, recipe.slug)
-    elif recipe.loader == "qwen-image-original":
+    elif recipe.loader in _QWEN_LOADERS:
         from mflux.models.qwen.model.qwen_text_encoder.qwen_prompt_encoder import QwenPromptEncoder
 
         embeds = QwenPromptEncoder.encode_prompt(
@@ -195,7 +213,7 @@ def precompute_prompt(flux: Any, recipe: Recipe, prompt: str) -> None:
         raise ValueError(f"unknown loader {recipe.loader!r}")
 
 
-def assert_prompt_cache_hit(flux: Any, recipe: Recipe) -> None:
+def assert_prompt_cache_hit(flux: Any, recipe: PromptRecipe) -> None:
     if recipe.loader in _CACHE_LOADERS:
         n = len(flux.prompt_cache)
         if n != 1:

@@ -187,12 +187,8 @@ def _gen(flux: Any, *, save_path: Path) -> float:
     mx.synchronize()  # drain submitted GPU work; generate_image already returned a host-side image
     elapsed = time.perf_counter() - start
     save_path.parent.mkdir(parents=True, exist_ok=True)
-    # mflux's image.save() AUTO-APPENDS `_1` on a name collision instead of
-    # overwriting — which silently left a stale image at save_path and made the
-    # SSIM step read the wrong file. Unlink first so the exact name is written.
-    if save_path.exists():
-        save_path.unlink()
-    image.save(path=str(save_path), export_json_metadata=False)
+    # Without overwrite=True mflux saves to `<name>_1.png` when the name is taken, and the SSIM step reads the old file.
+    image.save(path=str(save_path), export_json_metadata=False, overwrite=True)
     return elapsed
 
 

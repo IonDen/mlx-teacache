@@ -47,6 +47,8 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
+from _original_weights import one_weights_record, original_repo, watch_weights
+
 # Reuse the comparison prompt for continuity with COMPARISON.md.
 PROMPT = (
     "Portrait of a young woman with auburn hair and green eyes, soft "
@@ -127,7 +129,9 @@ def _worker(condition: str, save_image_to: Path, mlx_memory_cap_gb: int) -> None
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_9b())
+    config = ModelConfig.flux2_klein_base_9b()
+    with watch_weights() as weights:
+        flux = Flux2Klein(quantize=4, model_config=config, model_path=original_repo(config))
     flux.freeze()
 
     skipped = 0
@@ -174,6 +178,7 @@ def _worker(condition: str, save_image_to: Path, mlx_memory_cap_gb: int) -> None
 
     result = {
         "condition": condition,
+        **weights.record(),
         "elapsed_seconds": elapsed,
         "wrapper_skipped": skipped,
         "wrapper_computed": computed,
@@ -272,6 +277,7 @@ def _orchestrator_main(args: argparse.Namespace) -> int:
         "seed": SEED,
         "height": HEIGHT,
         "width": WIDTH,
+        **one_weights_record([vanilla_result, wrapper_result]),
         "num_inference_steps": STEPS,
         "guidance": GUIDANCE,
         "rel_l1_thresh_used": wrapper_result["rel_l1_thresh_used"],

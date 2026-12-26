@@ -55,6 +55,7 @@ import numpy as np
 from _bench_telemetry import streak_telemetry as _streak_telemetry
 from _memory_saver import make_memory_saver as _make_memory_saver
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, original_repo, watch_weights
 from _qwen_config import QWEN_ORIGINAL, qwen_config
 from PIL import Image
 from skimage.metrics import structural_similarity as ssim
@@ -275,7 +276,12 @@ def _run_worker(
 
         enable_qwen_mixed_precision()
     print(f"[worker {unit}] loading {model} ({build}) ...", flush=True)
-    flux = QwenImage(quantize=QUANTIZE, model_config=qwen_config(model))
+    with watch_weights() as weights:
+        flux = QwenImage(
+            quantize=QUANTIZE,
+            model_config=qwen_config(model),
+            model_path=original_repo(qwen_config(model)),
+        )
     flux.freeze()
     # mflux's MemorySaver frees the Qwen2.5-VL text encoder (several GB at q4) once the
     # prompt is encoded, before the denoising loop. Without it this recipe sits within
@@ -293,6 +299,7 @@ def _run_worker(
                 {
                     "unit": "vanilla",
                     "model": model,
+                    **weights.record(),
                     "vanilla_seconds": van_t,
                     "build": build,
                     "memory_saver": True,
@@ -323,6 +330,7 @@ def _run_worker(
         "threshold": t,
         "build": build,
         "memory_saver": True,
+        **weights.record(),
         "wrapper_seconds": wrap_t,
         "skipped": skipped,
         "computed": computed,
@@ -406,6 +414,7 @@ def _run_orchestrator(
     summary = _build_summary(
         threshold_chunks, vanilla_seconds, build=build, memory_saver=memory_saver, model=model
     )
+    summary.update(one_weights_record([vanilla_chunk, *threshold_chunks]))
     # Real default-chunk-dir run -> the canonical results file for that build; a
     # dry-run or custom chunk dir writes beside its chunks so a smoke never touches
     # the real artifact.

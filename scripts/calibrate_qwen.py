@@ -88,6 +88,7 @@ import mlx.core as mx
 import numpy as np
 from _memory_saver import make_memory_saver
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, original_repo, watch_weights
 from _qwen_config import QWEN_2512, QWEN_ORIGINAL, qwen_config
 
 from mlx_teacache._kernel.gate import mean_abs_rel_l1  # reuse the RUNTIME signal fn
@@ -498,7 +499,12 @@ def _run_memory_probe(model: str) -> None:
     from mflux.models.qwen.variants.txt2img.qwen_image import QwenImage
 
     print(f"[memory-probe] Loading {model} (quantize={QUANTIZE})...", flush=True)
-    flux = QwenImage(quantize=QUANTIZE, model_config=qwen_config(model))
+    with watch_weights() as weights:
+        flux = QwenImage(
+            quantize=QUANTIZE,
+            model_config=qwen_config(model),
+            model_path=original_repo(qwen_config(model)),
+        )
     flux.freeze()
     from mflux.callbacks.instances.memory_saver import MemorySaver
 
@@ -519,6 +525,7 @@ def _run_memory_probe(model: str) -> None:
     peak = mx.get_peak_memory()
     max_set = int(mx.device_info()["max_recommended_working_set_size"])
     headroom = max_set - peak
+    print(f"[memory-probe] weights                    = {weights.record()}", flush=True)
     print(f"[memory-probe] peak_memory                = {peak / 1024**3:.2f} GB", flush=True)
     print(f"[memory-probe] max_recommended_working_set = {max_set / 1024**3:.2f} GB", flush=True)
     print(f"[memory-probe] headroom                    = {headroom / 1024**3:.2f} GB", flush=True)
@@ -571,7 +578,12 @@ def _run_worker(prompt_idx: int, *, steps: int, chunk_dir: Path, dry_run: bool, 
     from mflux.models.qwen.variants.txt2img.qwen_image import QwenImage
 
     print(f"[worker {prompt_idx}] loading {model} (q{QUANTIZE}) for {prompt!r} ...", flush=True)
-    flux = QwenImage(quantize=QUANTIZE, model_config=qwen_config(model))
+    with watch_weights() as weights:
+        flux = QwenImage(
+            quantize=QUANTIZE,
+            model_config=qwen_config(model),
+            model_path=original_repo(qwen_config(model)),
+        )
     flux.freeze()
     from mflux.callbacks.instances.memory_saver import MemorySaver
 
@@ -588,7 +600,7 @@ def _run_worker(prompt_idx: int, *, steps: int, chunk_dir: Path, dry_run: bool, 
         model=model,
         generation_seconds=generation_seconds,
     )
-    out.write_text(json.dumps(chunk, indent=2))
+    out.write_text(json.dumps({**chunk, **weights.record()}, indent=2))
     print(f"[worker {prompt_idx}] wrote {out} (peak {chunk['peak_memory_gb']:.2f} GB)", flush=True)
 
 
@@ -691,6 +703,7 @@ def _run_orchestrator(
     # All chunks present -> aggregate + fit. Same report schema as the monolith.
     chunks = [json.loads((chunk_dir / _chunk_filename(i)).read_text()) for i in range(n_prompts)]
     _check_chunk_models(chunks, model)
+    weights = one_weights_record(chunks)
     n_fit = _n_fit(n_prompts, N_HELDOUT)
     acc = _accumulate_chunks(chunks, n_fit)
     gen_seconds = _elapsed_seconds(chunks)
@@ -703,6 +716,7 @@ def _run_orchestrator(
         "width": WIDTH,
         "seed": SEED,
         "quantize": QUANTIZE,
+        **weights,
         "num_prompts": n_prompts,
         "n_fit_prompts": n_fit,
         "n_heldout_prompts": n_prompts - n_fit,

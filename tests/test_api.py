@@ -248,7 +248,11 @@ def test_apply_teacache_accepts_flux2_klein_9b():
     from mlx_teacache import apply_teacache
     from tests.conftest import expect_distilled_warning
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_9b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_9b(),
+        model_path="black-forest-labs/FLUX.2-klein-9B",
+    )
     flux.freeze()
     with expect_distilled_warning("flux2-klein-9b"):
         handle = apply_teacache(flux)
@@ -269,7 +273,11 @@ def test_apply_teacache_accepts_flux2_klein_base_4b():
 
     from mlx_teacache import apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     handle = apply_teacache(flux)
     try:
@@ -288,7 +296,11 @@ def test_apply_teacache_uses_per_variant_default_for_klein_base_4b():
 
     from mlx_teacache import apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     handle = apply_teacache(flux)  # no rel_l1_thresh — should use variant default
     try:
@@ -305,7 +317,11 @@ def test_apply_teacache_explicit_thresh_overrides_per_variant_default():
 
     from mlx_teacache import apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     handle = apply_teacache(flux, rel_l1_thresh=0.05)
     try:
@@ -323,7 +339,11 @@ def test_apply_teacache_user_coefficients_skip_per_variant_default():
 
     from mlx_teacache import apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     custom_coeffs = (1.0, -0.5, 0.1, 0.0, 0.0)
     with pytest.warns(FutureWarning, match=r"rel_l1_thresh=0\.20"):
@@ -345,7 +365,11 @@ def test_apply_teacache_cfg_records_cfg_was_active_klein_base_4b():
 
     from mlx_teacache import apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     handle = apply_teacache(flux)
     try:
@@ -375,7 +399,11 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
 
     from mlx_teacache import InvalidStepWindowError, apply_teacache
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     handle = apply_teacache(flux, skip_first_n_steps=2, skip_last_n_steps=2)
     try:
@@ -405,6 +433,7 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_4b(),
+                model_path="black-forest-labs/FLUX.2-klein-4B",
             ),
         ),
         (
@@ -416,6 +445,7 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_9b(),
+                model_path="black-forest-labs/FLUX.2-klein-9B",
             ),
         ),
         (
@@ -427,6 +457,7 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_base_4b(),
+                model_path="black-forest-labs/FLUX.2-klein-base-4B",
             ),
         ),
         (
@@ -438,6 +469,7 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_base_9b(),
+                model_path="black-forest-labs/FLUX.2-klein-base-9B",
             ),
         ),
         (
@@ -447,6 +479,7 @@ def test_invalid_skip_window_raises_under_cfg_klein_base_4b():
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.z_image(),
+                model_path="Tongyi-MAI/Z-Image",
             ),
         ),
     ],
@@ -491,14 +524,22 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
     [
         (
             "flux1-dev",
-            lambda: __import__("mflux.models.flux.variants.txt2img.flux", fromlist=["Flux1"]).Flux1.from_name(
-                "dev", quantize=4
+            lambda: __import__("mflux.models.flux.variants.txt2img.flux", fromlist=["Flux1"]).Flux1(
+                quantize=4,
+                model_config=__import__(
+                    "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
+                ).ModelConfig.dev(),
+                model_path="black-forest-labs/FLUX.1-dev",
             ),
         ),
         (
             "flux1-schnell",
-            lambda: __import__("mflux.models.flux.variants.txt2img.flux", fromlist=["Flux1"]).Flux1.from_name(
-                "schnell", quantize=4
+            lambda: __import__("mflux.models.flux.variants.txt2img.flux", fromlist=["Flux1"]).Flux1(
+                quantize=4,
+                model_config=__import__(
+                    "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
+                ).ModelConfig.schnell(),
+                model_path="black-forest-labs/FLUX.1-schnell",
             ),
         ),
         (
@@ -510,6 +551,7 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_4b(),
+                model_path="black-forest-labs/FLUX.2-klein-4B",
             ),
         ),
         (
@@ -521,6 +563,7 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_9b(),
+                model_path="black-forest-labs/FLUX.2-klein-9B",
             ),
         ),
         (
@@ -532,6 +575,7 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_base_4b(),
+                model_path="black-forest-labs/FLUX.2-klein-base-4B",
             ),
         ),
         (
@@ -543,6 +587,7 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.flux2_klein_base_9b(),
+                model_path="black-forest-labs/FLUX.2-klein-base-9B",
             ),
         ),
         (
@@ -552,6 +597,7 @@ def test_apply_rollback_on_failure_flux2(variant_id: str, make_flux, monkeypatch
                 model_config=__import__(
                     "mflux.models.common.config.model_config", fromlist=["ModelConfig"]
                 ).ModelConfig.z_image(),
+                model_path="Tongyi-MAI/Z-Image",
             ),
         ),
     ],

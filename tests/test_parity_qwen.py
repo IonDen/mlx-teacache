@@ -170,7 +170,7 @@ def qwen_case(request: pytest.FixtureRequest) -> Iterator[_Checkpoint]:
     model, variant_id, default_thresh, (min_skip, max_skip) = _CHECKPOINTS[request.param]
     _max_set = mx.device_info()["max_recommended_working_set_size"]
     mx.set_wired_limit(int(_max_set * 0.85))  # device-derived; 20B near the 32 GB edge
-    flux = QwenImage(quantize=4, model_config=qwen_config(model))
+    flux = QwenImage(quantize=4, model_config=qwen_config(model), model_path=qwen_config(model).model_name)
     flux.freeze()
     # Same registration as scripts/sweep_threshold_qwen.py: keep_transformer=True frees only
     # the text encoders, cache_limit_bytes=None leaves our caps and the untiled VAE decode alone.

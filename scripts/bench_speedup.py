@@ -104,6 +104,7 @@ from _bench_telemetry import _GIT_TIMEOUT_SECONDS, mlx_version, repo_relative, t
 from _bench_telemetry import streak_telemetry as _streak_telemetry
 from _memory_saver import make_memory_saver as _make_memory_saver
 from _mlx_watchdog import WATCHDOG_EXIT_CODE, arm_mlx_watchdog
+from _original_weights import WeightsRead, original_repo, watch_weights
 
 PARTIAL_EXIT_CODE = 3
 
@@ -211,47 +212,55 @@ def _load_flux(variant: str) -> Any:
             "klein-base-4b": ModelConfig.flux2_klein_base_4b,
             "klein-base-9b": ModelConfig.flux2_klein_base_9b,
         }
-        flux = Flux2Klein(quantize=4, model_config=cfg_map[variant]())
+        config = cfg_map[variant]()
+        flux = Flux2Klein(quantize=4, model_config=config, model_path=original_repo(config))
     elif variant in ("flux1-dev", "flux1-schnell"):
+        from mflux.models.common.config.model_config import ModelConfig
         from mflux.models.flux.variants.txt2img.flux import Flux1
 
-        name = "dev" if variant == "flux1-dev" else "schnell"
-        flux = Flux1.from_name(name, quantize=4)
+        config = ModelConfig.dev() if variant == "flux1-dev" else ModelConfig.schnell()
+        flux = Flux1(quantize=4, model_config=config, model_path=original_repo(config))
     elif variant == "krea-dev":
         from mflux.models.common.config.model_config import ModelConfig
         from mflux.models.flux.variants.txt2img.flux import Flux1
 
-        flux = Flux1(quantize=4, model_config=ModelConfig.krea_dev())
+        config = ModelConfig.krea_dev()
+        flux = Flux1(quantize=4, model_config=config, model_path=original_repo(config))
     elif variant == "z-image":
         from mflux.models.common.config.model_config import ModelConfig
         from mflux.models.z_image.variants.z_image import ZImage
 
-        flux = ZImage(quantize=_VARIANT_QUANTIZE[variant], model_config=ModelConfig.z_image())
+        config = ModelConfig.z_image()
+        flux = ZImage(
+            quantize=_VARIANT_QUANTIZE[variant], model_config=config, model_path=original_repo(config)
+        )
     elif variant == "qwen":
         from _qwen_config import qwen_original_config
         from mflux.models.qwen.variants.txt2img.qwen_image import QwenImage
 
-        flux = QwenImage(quantize=_VARIANT_QUANTIZE[variant], model_config=qwen_original_config())
+        flux = QwenImage(
+            quantize=_VARIANT_QUANTIZE[variant],
+            model_config=qwen_original_config(),
+            model_path=original_repo(qwen_original_config()),
+        )
     else:
         raise ValueError(f"unsupported variant: {variant!r}")
     flux.freeze()
     return flux
 
 
-def _checkpoint_fields(flux: Any) -> dict[str, str | None]:
-    """The checkpoint the loaded model came from: its config's repo id and base model, and the
-    commit mflux pins that repo to (None for a repo mflux does not pin, such as Qwen/Qwen-Image)."""
-    from mflux.models.common.resolution.model_revisions import ModelRevisions
-
-    model_name: str = flux.model_config.model_name
+def _checkpoint_fields(flux: Any, weights: WeightsRead) -> dict[str, str | None]:
+    """The checkpoint the loaded model came from: its config's repo id and base model, and the repo
+    and commit its weights were read from (None where the folder mflux read does not say)."""
+    config = flux.model_config
     return {
-        "model_name": model_name,
-        "base_model": flux.model_config.base_model,
-        "model_revision": ModelRevisions.get(model_name),
+        "model_name": config.model_name,
+        "base_model": config.base_model,
+        **weights.record(),
     }
 
 
-_CHECKPOINT_KEYS = ("model_name", "base_model", "model_revision")
+_CHECKPOINT_KEYS = ("model_name", "base_model", "weights_repo", "model_revision")
 
 
 def _report_checkpoint(all_results: dict[str, list[dict[str, Any]]]) -> dict[str, Any]:
@@ -347,7 +356,8 @@ def _worker_main(args: argparse.Namespace) -> None:
     height, width = _resolution_for(variant)
     save_path: Path | None = Path(args.save_to) if args.save_to else None
 
-    flux = _load_flux(variant)
+    with watch_weights() as weights:
+        flux = _load_flux(variant)
     if _memory_saver_for(variant):
         from mflux.callbacks.instances.memory_saver import MemorySaver
 
@@ -426,7 +436,7 @@ def _worker_main(args: argparse.Namespace) -> None:
         "guidance": guidance,
         "elapsed_s": elapsed,
         "memory_saver": _memory_saver_for(variant),
-        **_checkpoint_fields(flux),
+        **_checkpoint_fields(flux, weights),
         "started_at": started_at,
         "finished_at": datetime.now(UTC).isoformat(),
         **_memory_fields(peak_bytes=peak, cache_bytes=int(mx.get_cache_memory())),

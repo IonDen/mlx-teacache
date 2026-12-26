@@ -212,7 +212,7 @@ def flux2_klein(request) -> tuple[Any, str]:
         cfg = ModelConfig.flux2_klein_base_9b()
     else:
         pytest.fail(f"unhandled variant_id={variant_id!r}")
-    flux = Flux2Klein(quantize=4, model_config=cfg)
+    flux = Flux2Klein(quantize=4, model_config=cfg, model_path=cfg.model_name)
     flux.freeze()
     return flux, variant_id
 
@@ -301,7 +301,11 @@ def test_ssim_pr_gate_cfg_klein_base_4b() -> None:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_4b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-4B",
+    )
     flux.freeze()
     kw = _gen_kwargs_klein(PR_TIME_PROMPT, variant_id="flux2-klein-base-4b", cfg=True)
     vanilla_latent = _capture(flux, **kw)
@@ -336,7 +340,11 @@ def test_ssim_pr_gate_cfg_klein_base_9b() -> None:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_9b())
+    flux = Flux2Klein(
+        quantize=4,
+        model_config=ModelConfig.flux2_klein_base_9b(),
+        model_path="black-forest-labs/FLUX.2-klein-base-9B",
+    )
     flux.freeze()
     kw = _gen_kwargs_klein(PR_TIME_PROMPT, variant_id="flux2-klein-base-9b", cfg=True)
     vanilla_latent = _capture(flux, **kw)

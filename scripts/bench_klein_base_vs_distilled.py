@@ -46,6 +46,7 @@ from typing import Any, cast
 from _bench_telemetry import mlx_version, repo_relative, teacache_version
 from _bench_telemetry import streak_telemetry as _streak_telemetry
 from _mlx_watchdog import WATCHDOG_EXIT_CODE, arm_mlx_watchdog
+from _original_weights import one_weights_record, original_repo, watch_weights
 
 PARTIAL_EXIT_CODE = 3
 
@@ -277,6 +278,7 @@ def aggregate_condition(rep_results: list[dict[str, Any]]) -> dict[str, Any]:
         "headline_seconds": headline_seconds(rep_seconds),
         "peak_memory_gb": max(float(r["peak_memory_gb"]) for r in rep_results),
         "num_inference_steps": int(rep_results[0]["num_inference_steps"]),
+        **one_weights_record(rep_results),
     }
     if any(skipped):
         entry["skipped_per_rep"] = skipped
@@ -375,7 +377,7 @@ def _load_klein(model_config_name: str, quantize: int | None) -> Any:
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
     model_config = getattr(ModelConfig, model_config_name)()
-    flux = Flux2Klein(quantize=quantize, model_config=model_config)
+    flux = Flux2Klein(quantize=quantize, model_config=model_config, model_path=original_repo(model_config))
     flux.freeze()
     return flux
 
@@ -437,7 +439,8 @@ def _worker_main(args: argparse.Namespace) -> None:
     started_at = datetime.now(UTC).isoformat()
     save_path = Path(args.save_to) if args.save_to else None
 
-    flux = _load_klein(recipe.model_config_name, quantize)
+    with watch_weights() as weights:
+        flux = _load_klein(recipe.model_config_name, quantize)
 
     stats_summary: dict[str, Any] = {}
     if recipe.use_teacache:
@@ -489,6 +492,7 @@ def _worker_main(args: argparse.Namespace) -> None:
         "width": width,
         "num_inference_steps": recipe.num_inference_steps,
         "guidance": recipe.guidance,
+        **weights.record(),
         "elapsed_s": elapsed,
         "peak_memory_gb": peak / 1024**3,
         "cache_memory_gb": int(mx.get_cache_memory()) / 1024**3,

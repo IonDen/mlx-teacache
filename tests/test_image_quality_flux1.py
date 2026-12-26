@@ -138,9 +138,10 @@ def _decode_to_uint8(flux: Any, packed_latent: mx.array, *, height: int, width: 
 
 @pytest.fixture(scope="module")
 def flux1_dev() -> Any:
+    from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
-    flux = Flux1.from_name("dev", quantize=4)
+    flux = Flux1(quantize=4, model_config=ModelConfig.dev(), model_path="black-forest-labs/FLUX.1-dev")
     flux.freeze()
     return flux
 

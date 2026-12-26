@@ -11,6 +11,7 @@ from collections.abc import Callable, Sequence
 from typing import Any
 
 from _comparison_recipes import Recipe
+from _original_weights import original_repo
 from _qwen_config import qwen_original_config
 
 ENCODER_ATTRS: tuple[str, ...] = ("clip_text_encoder", "t5_text_encoder", "text_encoder")
@@ -25,7 +26,7 @@ def load_model(recipe: Recipe) -> Any:
         from mflux.models.flux.variants.txt2img.flux import Flux1
 
         config = ModelConfig.dev() if recipe.loader == "flux1-dev" else ModelConfig.krea_dev()
-        flux = Flux1(quantize=recipe.quantize, model_config=config)
+        flux = Flux1(quantize=recipe.quantize, model_config=config, model_path=original_repo(config))
     elif recipe.loader in ("klein-base-4b", "klein-base-9b"):
         from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
@@ -34,15 +35,20 @@ def load_model(recipe: Recipe) -> Any:
             if recipe.loader == "klein-base-4b"
             else ModelConfig.flux2_klein_base_9b()
         )
-        flux = Flux2Klein(quantize=recipe.quantize, model_config=config)
+        flux = Flux2Klein(quantize=recipe.quantize, model_config=config, model_path=original_repo(config))
     elif recipe.loader == "z-image":
         from mflux.models.z_image.variants.z_image import ZImage
 
-        flux = ZImage(quantize=recipe.quantize, model_config=ModelConfig.z_image())
+        config = ModelConfig.z_image()
+        flux = ZImage(quantize=recipe.quantize, model_config=config, model_path=original_repo(config))
     elif recipe.loader == "qwen-image-original":
         from mflux.models.qwen.variants.txt2img.qwen_image import QwenImage
 
-        flux = QwenImage(quantize=recipe.quantize, model_config=qwen_original_config())
+        flux = QwenImage(
+            quantize=recipe.quantize,
+            model_config=qwen_original_config(),
+            model_path=original_repo(qwen_original_config()),
+        )
     else:
         raise ValueError(f"unknown loader {recipe.loader!r}")
     flux.freeze()

@@ -367,6 +367,7 @@ def test_three_way_report_schema_4_memory_keys() -> None:
 _QWEN_ORIGINAL = {
     "model_name": "Qwen/Qwen-Image",
     "base_model": "Qwen/Qwen-Image-2512",
+    "weights_repo": "Qwen/Qwen-Image",
     "model_revision": None,
 }
 
@@ -396,12 +397,14 @@ def test_report_names_the_checkpoint_every_chunk_loaded() -> None:
     pinned = {
         "model_name": "black-forest-labs/FLUX.1-dev",
         "base_model": None,
+        "weights_repo": "black-forest-labs/FLUX.1-dev",
         "model_revision": "3de623fc3c33e44ffbe2bad470d0f45bccf2eb21",
     }
     for checkpoint in (_QWEN_ORIGINAL, pinned):
         report = _report_with_checkpoints({(c, r): checkpoint for c in _CONDITIONS for r in range(2)})
         assert report["model_name"] == checkpoint["model_name"]
         assert report["base_model"] == checkpoint["base_model"]
+        assert report["weights_repo"] == checkpoint["weights_repo"]
         assert report["model_revision"] == checkpoint["model_revision"]
 
 
@@ -410,6 +413,7 @@ def test_report_names_the_checkpoint_every_chunk_loaded() -> None:
     [
         ("model_name", "Qwen/Qwen-Image-2512"),
         ("base_model", "Qwen/Qwen-Image"),
+        ("weights_repo", "mflux-community/qwen-image-2512-mflux-q4"),
         ("model_revision", "25468b98e3276ca6700de15c6628e51b7de54a26"),
     ],
 )
@@ -426,24 +430,23 @@ def test_report_refuses_chunks_that_loaded_different_checkpoints(field: str, oth
     assert "wrapper rep 1" in str(excinfo.value)
 
 
-@pytest.mark.mflux
-def test_checkpoint_fields_come_from_the_loaded_model_config() -> None:
-    # bug caught: the revision is looked up for the base model instead of the repo that was
-    # loaded (Qwen/Qwen-Image is unpinned on mflux 0.24; its base, Qwen-Image-2512, is pinned),
-    # or the name is taken from somewhere other than the loaded model's config
+def test_checkpoint_fields_name_the_config_and_the_weights_that_were_read() -> None:
+    # bug caught: the commit is looked up in mflux's pin table (none for Qwen/Qwen-Image, and the config's own repo
+    # when mflux read a pre-quantized copy), or the name is taken from somewhere other than the loaded model's config
     from types import SimpleNamespace
 
+    from _original_weights import WeightsRead
+
+    weights = WeightsRead()
+    weights.folders.add(Path("/hub/models--org--copy/snapshots") / ("c0ffee" + "0" * 34))
     qwen = SimpleNamespace(
         model_config=SimpleNamespace(model_name="Qwen/Qwen-Image", base_model="Qwen/Qwen-Image-2512")
     )
-    assert bs._checkpoint_fields(qwen) == _QWEN_ORIGINAL
-    dev = SimpleNamespace(
-        model_config=SimpleNamespace(model_name="black-forest-labs/FLUX.1-dev", base_model=None)
-    )
-    assert bs._checkpoint_fields(dev) == {
-        "model_name": "black-forest-labs/FLUX.1-dev",
-        "base_model": None,
-        "model_revision": "3de623fc3c33e44ffbe2bad470d0f45bccf2eb21",
+    assert bs._checkpoint_fields(qwen, weights) == {
+        "model_name": "Qwen/Qwen-Image",
+        "base_model": "Qwen/Qwen-Image-2512",
+        "weights_repo": "org/copy",
+        "model_revision": "c0ffee" + "0" * 34,
     }
 
 

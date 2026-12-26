@@ -265,7 +265,7 @@ def _generate(flux: Any, *, prompt: str, model: str, save_path: Path | None = No
     elapsed = time.perf_counter() - start
     if save_path is not None:
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        image.save(path=str(save_path), export_json_metadata=False)
+        image.save(path=str(save_path), export_json_metadata=False, overwrite=True)
     return elapsed
 
 

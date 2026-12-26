@@ -16,6 +16,8 @@ REAL_WEIGHTS_TESTS = [
     *sorted((ROOT / "tests").glob("test_parity_*.py")),
     *sorted((ROOT / "tests").glob("test_image_quality_*.py")),
     ROOT / "tests" / "test_api.py",
+    ROOT / "tests" / "generate_references.py",
+    ROOT / "tests" / "variants" / "flux1_dev" / "test_integration_smoke.py",
 ]
 
 _PIPELINES = frozenset({"Flux1", "Flux2Klein", "ZImage", "QwenImage"})
@@ -175,13 +177,14 @@ def test_every_script_watches_what_it_loads() -> None:
 
 @pytest.mark.mflux
 def test_every_real_weights_test_names_the_original_weights() -> None:
-    """Bug: a parity or image-quality run compares TeaCache with the copy, not with the calibrated checkpoint."""
+    """Bug: a parity or image-quality run compares TeaCache with the copy, not with the calibrated checkpoint, or the
+    reference latents are regenerated from the copy."""
     from mflux.models.common.config.model_config import ModelConfig
 
     def repo_of(factory: str) -> str:
         return str(getattr(ModelConfig, factory)().model_name)
 
-    assert _build_count(REAL_WEIGHTS_TESTS) >= 30, "the check no longer sees the model builds in tests/"
+    assert _build_count(REAL_WEIGHTS_TESTS) >= 33, "the check no longer sees the model builds in tests/"
     unnamed = [
         f"{path.name}:{line}" for path in REAL_WEIGHTS_TESTS for line in _unnamed(path.read_text(), repo_of)
     ]

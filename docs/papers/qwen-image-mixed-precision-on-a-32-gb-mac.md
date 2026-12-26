@@ -12,7 +12,8 @@ records names its MLX version and no run's code can be pinned to one commit. Bot
 records. A record that lacks a field still records its number, so the figures return with their
 gaps beside them. Section 5 gives the three peaks again, each with what its record leaves out. The
 paper's text still gives no memory cost for the mixed build, because no committed record measures
-the two builds as a pair; the figures quoted in the notes below are what earlier versions said. The
+the two builds as a pair; the figures in the older update notes below are quoted from earlier
+versions of the paper. The
 [previous version](https://github.com/IonDen/mlx-teacache/blob/41adef7b380d138dc03cc3845f620149afcd4a1b/docs/papers/qwen-image-mixed-precision-on-a-32-gb-mac.md)
 keeps the earlier text.
 
@@ -60,10 +61,10 @@ that one-prompt, one-seed result and does not claim a general Qwen-Image sensiti
   [mflux](https://github.com/filipstrand/mflux) on Apple Silicon.
 - Machine: Apple M1 Max with 32 GB of unified memory.
 - Software: the recipe targets the mflux 0.17.5 API, and the committed 768×768 run of the mixed
-  build used mflux 0.17.5, by a stamp added by hand and by the lock file (section 5); the 768×768
-  stock-q4 records name mflux 0.18.0. The mflux version of the 512×512 pair was not recorded.
-  Section 4 explains why the recipe does not carry over unchanged to the mflux releases
-  mlx-teacache supports today.
+  build used mflux 0.17.5, a version known from a stamp added by hand and from the lock file
+  (section 5); the 768×768 stock-q4 records name mflux 0.18.0. The mflux version of the 512×512
+  pair was not recorded. Section 4 explains why the recipe does not carry over unchanged to mflux
+  0.24 or later, the range mlx-teacache v0.17.0 requires.
 - Project context: the investigation took place in June 2026 during the `mlx-teacache`
   Qwen-Image integration. The public
   [variant page](https://github.com/IonDen/mlx-teacache/blob/v0.17.0/docs/variants/qwen-image.md)
@@ -297,7 +298,7 @@ records the run's peak, 30.43 GiB, in the `peak_memory_gb` field of the vanilla 
 `qwen-image` row. Its 768×768 figures were first committed on 2026-06-18, shortly before the 0.9.0
 release; the run used 50 steps, `guidance=4.0`, seed 42 and the portrait prompt printed in the
 report. The row's date, build label and version stamps (mlx-teacache 0.9.0, mflux 0.17.5) were
-added by hand two commits later, the same day; the run date itself is not recorded. The
+added by hand two commits later, also on 2026-06-18; the run date itself is not recorded. The
 [lock file at the commit that first held these figures](https://github.com/IonDen/mlx-teacache/blob/06d634bcec4c10e09a33aeeba9f8af1044d84ab4/uv.lock)
 resolves mflux 0.17.5 and MLX 0.31.2 (macOS entry); the report does not name an MLX version. No
 public image pair compares uniform q4 and the mixed build at 768×768, so the visual improvement at this size has no
@@ -336,9 +337,9 @@ what each record leaves out:
   [lock file at v0.11.0](https://github.com/IonDen/mlx-teacache/blob/v0.11.0/uv.lock) (macOS entry);
   the report does not say it.
 
-Each report also carries a package version string (0.9.4.dev8+g90fca33c9 and
-0.10.1.dev13+g05c05a1d9.d20260905). It is fixed when the package is installed and names an earlier
-commit, not the code that ran.
+Each report also carries a package version string: 0.9.4.dev8+g90fca33c9 in the v0.10.0 report and
+0.10.1.dev13+g05c05a1d9.d20260905 in the v0.11.0 report. The string is set when the package is
+installed, so it names a commit from before the run and does not identify the code that ran.
 
 Both stock-q4 peaks sit below the mixed build's 30.43 GiB, but the differences between the three
 figures are not a measured memory cost. The mixed run differs from both stock-q4 runs in prompt and
@@ -411,9 +412,9 @@ The study is narrow, so the claims need the following limits:
   record's commit resolves MLX 0.31.2 on macOS) and no run's code is pinned to one commit;
   section 5 gives each peak with the gaps its record leaves. They are MLX's peak allocation, not
   total process or system memory, and none was re-measured for this paper.
-- The recipe was tested on mflux 0.17.5 only. On the mflux releases mlx-teacache now supports, the
-  alias loads a different checkpoint and stock q4 is a different baseline (section 4), and the
-  recipe has not been tested there.
+- The recipe was tested on mflux 0.17.5 only. On mflux 0.24 or later, which mlx-teacache v0.17.0
+  requires, the alias loads a different checkpoint and stock q4 is a different baseline
+  (section 4), and the recipe has not been tested there.
 
 ## 7. Lessons
 

@@ -18,7 +18,7 @@ Klein timing, and section 7 cites section 2. The opening sources the v0.3.0 runs
 the footer gives both dates. No figure's number changed; two memory units were corrected from GB
 to GiB, and the skip count and the 50/38 limit were added. The
 [previous version](https://github.com/IonDen/mlx-teacache/blob/da755981a3305833b19a44e3b92fc9b64ff2febe/docs/papers/why-teacache-does-not-engage-on-short-distilled-schedules.md)
-keeps the text before today.
+keeps the text as it stood before this update.
 
 ---
 

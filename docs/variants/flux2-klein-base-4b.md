@@ -40,7 +40,7 @@ Until 0.12.0 the gate also skipped step 6 here (9 of 48, one run of 2). That ste
 >
 > (Corrected 2026-11-13: an earlier version of this note said the wrapper inherited a warm allocator. That explanation was wrong.)
 
-Reproduce with `uv run python scripts/bench_speedup.py --variant klein-base-4b --three-way --reps 3 --report out.json`. Full report at `_artifacts/v0.12.0_bench_klein_base_4b.json` (v0.10.0's and v0.6.0's sit alongside it); regenerate side-by-side images with `scripts/bench_comparison.py`.
+Run the recipe with `uv run python scripts/bench_speedup.py --variant klein-base-4b --three-way --reps 3 --report out.json`; the script now times a different span, so see [Reproduce a row](../benchmarks.md#reproduce-a-row) first. Full report at `_artifacts/v0.12.0_bench_klein_base_4b.json` (v0.10.0's and v0.6.0's sit alongside it); regenerate side-by-side images with `scripts/bench_comparison.py`.
 
 The 0.17 default was chosen because the polynomial R² is low (0.106) and the engagement window is narrow. The v0.4.0 sweep (before the 0.10 gate change) at 25 steps showed it:
 - At 0.20 (package default) the image was visibly degraded.

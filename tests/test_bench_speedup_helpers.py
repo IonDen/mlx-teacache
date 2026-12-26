@@ -20,7 +20,9 @@ from pathlib import Path
 import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+import _bench_recipe as br  # noqa: E402
 import _bench_telemetry as bt  # noqa: E402
+import _memory_saver  # noqa: E402
 import bench_speedup as bs  # noqa: E402
 
 _CONDITIONS = ["vanilla", "wrapper_nogate", "wrapper"]
@@ -53,9 +55,9 @@ def test_pending_chunks_lists_every_pair_in_run_order_when_nothing_persisted(tmp
         ("vanilla", 0),
         ("wrapper_nogate", 0),
         ("wrapper", 0),
-        ("vanilla", 1),
         ("wrapper_nogate", 1),
         ("wrapper", 1),
+        ("vanilla", 1),
     ]
 
 
@@ -65,7 +67,7 @@ def test_pending_chunks_skips_pairs_whose_file_exists(tmp_path: Path) -> None:
     pending = bs._pending_chunks(_CONDITIONS, 2, tmp_path)
     assert ("vanilla", 0) not in pending
     assert ("wrapper", 1) not in pending
-    assert pending == [("wrapper_nogate", 0), ("wrapper", 0), ("vanilla", 1), ("wrapper_nogate", 1)]
+    assert pending == [("wrapper_nogate", 0), ("wrapper", 0), ("wrapper_nogate", 1), ("vanilla", 1)]
 
 
 def test_pending_chunks_tolerates_missing_results_dir(tmp_path: Path) -> None:
@@ -93,7 +95,7 @@ def test_load_chunks_returns_none_while_any_chunk_is_missing(tmp_path: Path) -> 
     bs._persist_chunk(tmp_path, _fake_result("vanilla", 0))
     bs._persist_chunk(tmp_path, _fake_result("vanilla", 1))
     bs._persist_chunk(tmp_path, _fake_result("wrapper", 0))
-    assert bs._load_chunks(["vanilla", "wrapper"], 2, tmp_path) is None
+    assert bs._load_chunks(["vanilla", "wrapper"], 2, tmp_path, variant="flux1-dev") is None
 
 
 def test_load_chunks_returns_results_keyed_by_condition_ordered_by_rep(tmp_path: Path) -> None:
@@ -102,10 +104,21 @@ def test_load_chunks_returns_results_keyed_by_condition_ordered_by_rep(tmp_path:
     bs._persist_chunk(tmp_path, _fake_result("vanilla", 1, elapsed=104.0))
     bs._persist_chunk(tmp_path, _fake_result("vanilla", 0, elapsed=103.0))
     bs._persist_chunk(tmp_path, _fake_result("wrapper", 0, elapsed=70.0))
-    loaded = bs._load_chunks(["vanilla", "wrapper"], 2, tmp_path)
+    loaded = bs._load_chunks(["vanilla", "wrapper"], 2, tmp_path, variant="flux1-dev")
     assert loaded is not None
     assert [r["elapsed_s"] for r in loaded["vanilla"]] == [103.0, 104.0]
     assert [r["elapsed_s"] for r in loaded["wrapper"]] == [70.0, 71.0]
+
+
+@pytest.mark.parametrize(("key", "other"), [("variant", "klein-4b"), ("condition", "vanilla"), ("rep", 1)])
+def test_no_reader_takes_a_chunk_for_what_it_is_not(tmp_path: Path, key: str, other: object) -> None:
+    """Bug: one of the two places that read chunks skips the comparison with the file name."""
+    chunk = {**_stamped("wrapper", 0), key: other}
+    (tmp_path / "wrapper_rep0.json").write_text(json.dumps(chunk))
+    with pytest.raises(SystemExit, match=f"wrapper_rep0.json.*{key}={other!r}"):
+        bs._load_chunks(["wrapper"], 1, tmp_path, variant="flux1-dev")
+    with pytest.raises(SystemExit, match=f"wrapper_rep0.json.*{key}={other!r}"):
+        bs._verify_chunk_recipes(["wrapper"], 1, tmp_path, bs._recipe_for("flux1-dev"), variant="flux1-dev")
 
 
 # --- _image_path_for -------------------------------------------------------
@@ -180,21 +193,59 @@ def test_wrapper_streak_arrays_tolerate_pre_telemetry_chunks() -> None:
 # --- recipe stamp: a persisted chunk must match the invocation that reuses it ---
 
 
+def _stamped(condition: str, rep: int, **changes: object) -> dict[str, object]:
+    stamp = {**br.recipe_stamp(bs._recipe_for("flux1-dev")), "conditions": ["vanilla", "wrapper"]}
+    return {**_fake_result(condition, rep), **stamp, **changes}
+
+
 def test_verify_chunk_recipes_accepts_matching_stamps(tmp_path: Path) -> None:
-    bs._persist_chunk(tmp_path, {**_fake_result("vanilla", 0), "num_inference_steps": 25, "guidance": 3.5})
-    bs._verify_chunk_recipes(["vanilla", "wrapper"], 1, tmp_path, num_inference_steps=25, guidance=3.5)
+    bs._persist_chunk(tmp_path, _stamped("vanilla", 0))
+    bs._verify_chunk_recipes(
+        ["vanilla", "wrapper"], 1, tmp_path, bs._recipe_for("flux1-dev"), variant="flux1-dev"
+    )
 
 
-def test_verify_chunk_recipes_refuses_a_chunk_from_a_different_recipe(tmp_path: Path) -> None:
-    bs._persist_chunk(tmp_path, {**_fake_result("vanilla", 0), "num_inference_steps": 20, "guidance": 3.5})
-    with pytest.raises(SystemExit, match="vanilla_rep0.json.*num_inference_steps=20.*25"):
-        bs._verify_chunk_recipes(["vanilla"], 1, tmp_path, num_inference_steps=25, guidance=3.5)
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [
+        ("schema_version", 4),
+        ("prompt", "a green apple"),
+        ("seed", 43),
+        ("height", 1024),
+        ("width", 768),
+        ("num_inference_steps", 20),
+        ("guidance", 4.5),
+        ("quantize", 8),
+        ("encoders_released", True),
+    ],
+)
+def test_verify_chunk_recipes_refuses_a_chunk_from_a_different_recipe(
+    tmp_path: Path, field: str, value: object
+) -> None:
+    """Bug: one field is not compared, so a resumed run mixes timings of two recipes in one report."""
+    bs._persist_chunk(tmp_path, _stamped("vanilla", 0, **{field: value}))
+    with pytest.raises(SystemExit, match=f"vanilla_rep0.json.*{field}={value!r}"):
+        bs._verify_chunk_recipes(["vanilla"], 1, tmp_path, bs._recipe_for("flux1-dev"), variant="flux1-dev")
 
 
 def test_verify_chunk_recipes_refuses_an_unstamped_chunk(tmp_path: Path) -> None:
     bs._persist_chunk(tmp_path, _fake_result("wrapper", 2))  # no recipe keys at all
     with pytest.raises(SystemExit, match="wrapper_rep2.json"):
-        bs._verify_chunk_recipes(["wrapper"], 3, tmp_path, num_inference_steps=25, guidance=3.5)
+        bs._verify_chunk_recipes(["wrapper"], 3, tmp_path, bs._recipe_for("flux1-dev"), variant="flux1-dev")
+
+
+@pytest.mark.parametrize(
+    ("variant", "threshold"),
+    [
+        *[("klein-4b", 0.20), ("klein-9b", 0.20), ("klein-base-4b", 0.17), ("klein-base-9b", 0.17)],
+        *[("flux1-dev", 0.20), ("flux1-schnell", 0.20), ("krea-dev", 0.30)],
+        *[("z-image", 0.12), ("qwen", 0.30), ("qwen-2512", 0.25)],
+    ],
+)
+def test_the_default_threshold_is_known_without_a_model(variant: str, threshold: float) -> None:
+    """Bug: a variant with no default of its own (Klein 4B and 9B) gives None instead of the 0.20 it runs at, so
+    its own chunks are refused."""
+    assert bs._default_threshold(variant) == threshold
 
 
 # --- wired-cap clamp (shared scripts/_mlx_caps.py) --------------------------
@@ -243,6 +294,28 @@ def test_qwen_benches_at_its_pinned_768_resolution():
     assert bs._resolution_for("qwen") == (768, 768)
 
 
+def test_qwen_2512_benches_at_its_calibrated_recipe() -> None:
+    """Bug: 2512 cannot be benched, or is benched at another size or step count than its threshold was set for."""
+    recipe = bs._recipe_for("qwen-2512")
+    assert bs._VARIANT_SLUG_TO_ID["qwen-2512"] == "qwen-image-2512"
+    assert (recipe.height, recipe.width, recipe.steps, recipe.guidance) == (768, 768, 50, 4.0)
+    assert (recipe.quantize, recipe.prompt, recipe.seed) == (4, "a red apple on a wooden table", 42)
+    assert bs._VARIANT_CACHE_GB["qwen-2512"] == 1.0
+
+
+def test_the_portrait_recipe_is_the_9b_validations_own() -> None:
+    """Bug: the portrait option keeps the apple prompt, swaps width and height, or shares the 512x512 run's folder."""
+    recipe = bs._recipe_for("klein-base-9b", portrait=True)
+    assert recipe.prompt == (
+        "Portrait of a young woman with auburn hair and green eyes, soft golden-hour window light, photorealistic, "
+        "shallow depth of field, 50mm prime lens, subtle freckles, neutral background, cinematic color grading."
+    )
+    assert (recipe.seed, recipe.height, recipe.width) == (42, 1024, 768)
+    assert (recipe.steps, recipe.guidance, recipe.quantize) == (50, 4.0, 4)
+    assert recipe.run_name == "klein-base-9b-portrait"
+    assert bs._recipe_for("klein-base-9b").run_name == "klein-base-9b"
+
+
 @pytest.mark.parametrize("variant", ["flux1-dev", "klein-base-4b", "klein-base-9b", "z-image"])
 def test_non_qwen_variants_keep_the_shared_512_recipe(variant):
     """RED if adding Qwen's override silently moved every other variant's
@@ -254,43 +327,118 @@ def test_non_qwen_variants_keep_the_shared_512_recipe(variant):
 
 
 def test_pending_chunks_are_rep_outer_so_conditions_interleave(tmp_path: Path) -> None:
-    # bug caught: condition-outer order (all vanilla, then all no-gate, then all gated)
+    # bug caught: condition-outer order (all vanilla, then all no-gate, then all gated), or vanilla first in every rep
     assert bs._pending_chunks(_CONDITIONS, 2, tmp_path) == [
         ("vanilla", 0),
         ("wrapper_nogate", 0),
         ("wrapper", 0),
-        ("vanilla", 1),
         ("wrapper_nogate", 1),
         ("wrapper", 1),
+        ("vanilla", 1),
     ]
 
 
-def test_memory_fields_schema_4() -> None:
-    # bug caught: the ~0 load peak comes back (mflux materialises weights inside the first
-    # generation, so a peak read right after the load measured almost nothing)
+@pytest.mark.parametrize(
+    ("setup", "generation", "whole"),
+    [(16, 13, 16.0), (9, 13, 13.0)],
+    ids=["setup larger", "generation larger"],
+)
+def test_memory_fields_are_both_peaks_and_the_cache_pool(setup: int, generation: int, whole: float) -> None:
+    # bug caught: the whole run's peak is the last phase's, or the sum of both, or the bytes are divided by 10**9
     gib = 1024**3
-    f = bs._memory_fields(peak_bytes=26 * gib, cache_bytes=gib)
-    assert f == {"peak_memory_gb": 26.0, "cache_memory_gb": 1.0}
-    assert bs._memory_fields(peak_bytes=3 * gib // 2, cache_bytes=0) == {
-        "peak_memory_gb": 1.5,
-        "cache_memory_gb": 0.0,
+    fields = bs._memory_fields(
+        setup_peak_bytes=setup * gib, generation_peak_bytes=generation * gib, cache_bytes=gib // 2
+    )
+    assert fields == {
+        "peak_memory_gb": whole,
+        "generation_peak_memory_gb": 13.0,
+        "cache_memory_gb": 0.5,
     }
 
 
-def _schema4_chunk(condition: str, rep: int, elapsed: float, peak: float, cache: float) -> dict[str, object]:
+# The recommended working set is 25 GiB on the 32 GB M1 Max and 10.6 GiB on a 16 GB Mac; the wired limit stays below
+# 85 % of it, and the cache pool below a quarter of the wired limit.
+@pytest.mark.parametrize(
+    ("variant", "cap_gb", "working_set_gib", "limits_gib"),
+    [
+        ("flux1-dev", None, 25.0, (20, 22, 2)),
+        ("qwen-2512", None, 25.0, (20, 22, 1)),
+        ("klein-base-9b", None, 25.0, (21.25, 24, 2)),
+        ("klein-base-9b", 18, 25.0, (16, 18, 2)),
+        ("flux1-dev", 6, 25.0, (4, 6, 1)),
+        ("flux1-dev", None, 16.0, (13.6, 22, 2)),
+        ("flux1-dev", 1, 25.0, (1, 1, 0.25)),
+    ],
+)
+def test_the_limits_are_known_before_a_worker_installs_them(
+    monkeypatch: pytest.MonkeyPatch,
+    variant: str,
+    cap_gb: int | None,
+    working_set_gib: float,
+    limits_gib: tuple[float, float, float],
+) -> None:
+    """Bugs: the variant's own cap, --cap-gb or the clamp is missing from what the persisted chunks are compared with;
+    or it is worked out in another way than install_caps does it, so a run's own chunks are refused."""
+    import _mlx_caps
+    import mlx.core as mx
+
+    gib = 1024**3
+    monkeypatch.setattr(
+        mx, "device_info", lambda: {"max_recommended_working_set_size": int(working_set_gib * gib)}
+    )
+    for setter in ("set_wired_limit", "set_memory_limit", "set_cache_limit"):
+        monkeypatch.setattr(mx, setter, lambda _bytes: 0)
+    requested = bs._requested_caps(variant, cap_gb)
+    limits = bs._limits_to_install(requested)
+    assert limits == {
+        key: pytest.approx(gib_ * gib, abs=1)
+        for key, gib_ in zip(
+            ("wired_limit_bytes", "soft_limit_bytes", "cache_limit_bytes"), limits_gib, strict=True
+        )
+    }
+    assert tuple(limits.values()) == _mlx_caps.install_caps(**requested)
+
+
+def _chunk(condition: str, rep: int, elapsed: float, peak: float, cache: float) -> dict[str, object]:
+    # started 10 minutes apart in the order vanilla, no-gate, gated, whatever the rep
+    minute = 10 * ["vanilla", "wrapper_nogate", "wrapper"].index(condition)
+    skipped = 6 if condition == "wrapper" else 0
     return {
         "variant": "flux1-dev",
         "condition": condition,
         "rep": rep,
-        "num_inference_steps": 25,
-        "guidance": 3.5,
+        **br.recipe_stamp(bs._recipe_for("flux1-dev")),
+        "mflux_version": "0.25.0",
+        "mlx_version": "0.32.5",
+        "git_commit": "c" * 40,
+        "code_digest": "d" * 64,
+        "os": "Darwin 27.3.0",
+        "chip": "Apple M1 Max",
+        "physical_memory_bytes": 32 * 1024**3,
+        "wired_limit_bytes": 20 * 1024**3,
+        "soft_limit_bytes": 22 * 1024**3,
+        "cache_limit_bytes": 2 * 1024**3,
         "elapsed_s": elapsed,
-        "started_at": "2026-11-10T10:00:00+00:00",
-        "finished_at": "2026-11-10T10:01:00+00:00",
+        "load_seconds": elapsed + 1000,
+        "encode_seconds": elapsed + 2000,
+        "warmup_seconds": elapsed + 3000,
+        "started_at": f"2026-12-26T1{rep}:{minute:02d}:00+00:00",
+        "finished_at": f"2026-12-26T1{rep}:{minute + 1:02d}:00+00:00",
         "peak_memory_gb": peak,
+        "generation_peak_memory_gb": peak - 4,
         "cache_memory_gb": cache,
+        "swapouts": 0,
+        "pageouts": 0,
+        "image": None,
+        "invocation_started_at": "2026-12-26T10:00:00+00:00",
         "stats_summary": (
-            {"skipped_count": 6, "computed_count": 19, "skip_pattern": "CCS", "max_consecutive_skips": 1}
+            {
+                "skipped_count": skipped,
+                "computed_count": 23 - skipped,
+                "rel_l1_thresh_used": 0.2 if condition == "wrapper" else 0.0,
+                "skip_pattern": "CCS",
+                "max_consecutive_skips": 1,
+            }
             if condition != "vanilla"
             else {}
         ),
@@ -309,57 +457,182 @@ def _canned_report(
     three_way: bool,
     hardware: dict[str, object] | None = None,
     run_start: dict[str, object] | None = None,
+    elapsed: dict[str, float] | None = None,
 ) -> dict[str, object]:
     conditions = ["vanilla", "wrapper_nogate", "wrapper"] if three_way else ["vanilla", "wrapper"]
-    elapsed = {"vanilla": 100.0, "wrapper_nogate": 80.0, "wrapper": 50.0}
+    elapsed = elapsed or {"vanilla": 100.0, "wrapper_nogate": 80.0, "wrapper": 50.0}
     peak = {"vanilla": 20.0, "wrapper_nogate": 20.5, "wrapper": 21.0}
     all_results = {
-        c: [_schema4_chunk(c, r, elapsed[c] + r, peak[c] + r / 10, 0.5 + r) for r in range(2)]
-        for c in conditions
+        c: [_chunk(c, r, elapsed[c] + r, peak[c] + r / 10, 0.5 + r) for r in range(2)] for c in conditions
     }
     return bs._build_report(
         all_results=all_results,
         variant="flux1-dev",
-        num_inference_steps=25,
-        guidance=3.5,
+        recipe=bs._recipe_for("flux1-dev"),
         reps=2,
         three_way=three_way,
-        bench_dir=bs.REPO_ROOT / "tests" / "_artifacts" / "bench_images" / "flux1-dev",
         hardware=hardware if hardware is not None else {"chip": "test"},
         run_start=run_start if run_start is not None else _NO_START_READING,
     )
 
 
-def test_report_schema_version_is_4() -> None:
-    # bug caught: the report drops the load and loop peaks but still says schema 3,
-    # so a reader of schema 3 looks for fields that are no longer there
+def test_report_schema_version_is_5() -> None:
+    # bug caught: the timed span and the fields change but the report still says schema 4,
+    # so its seconds are compared with timings that had the load and the encoding inside
     report = _canned_report(three_way=False)
-    assert report["schema_version"] == 4
+    assert report["schema_version"] == 5
     assert {k for k in report if "memory_gb" in k} == {
         "vanilla_peak_memory_gb",
         "wrapper_peak_memory_gb",
+        "vanilla_generation_peak_memory_gb",
+        "wrapper_generation_peak_memory_gb",
         "vanilla_cache_memory_gb",
         "wrapper_cache_memory_gb",
     }
     assert report["vanilla_peak_memory_gb"] == [20.0, 20.1]
+    assert report["vanilla_generation_peak_memory_gb"] == [16.0, pytest.approx(16.1)]
+    assert report["wrapper_generation_peak_memory_gb"] == [17.0, pytest.approx(17.1)]
     assert report["wrapper_cache_memory_gb"] == [0.5, 1.5]
     assert report["vanilla_median"] == 100.5
     assert report["speedup_median"] == 100.5 / 50.5
 
 
-def test_three_way_report_schema_4_memory_keys() -> None:
+def test_three_way_report_memory_keys() -> None:
     # bug caught: the no-gate condition keeps its load and loop peak arrays
     report = _canned_report(three_way=True)
     assert {k for k in report if "memory_gb" in k} == {
         "vanilla_peak_memory_gb",
         "wrapper_peak_memory_gb",
         "nogate_peak_memory_gb",
+        "vanilla_generation_peak_memory_gb",
+        "wrapper_generation_peak_memory_gb",
+        "nogate_generation_peak_memory_gb",
         "vanilla_cache_memory_gb",
         "wrapper_cache_memory_gb",
         "nogate_cache_memory_gb",
     }
     assert report["nogate_peak_memory_gb"] == [20.5, 20.6]
+    assert report["nogate_generation_peak_memory_gb"] == [16.5, pytest.approx(16.6)]
     assert report["nogate_median"] == 80.5
+
+
+def test_report_says_what_was_timed_and_what_was_not() -> None:
+    # bug caught: the load, encode or warm-up seconds of a rep are dropped or swapped, or the
+    # report does not say what its seconds cover
+    report = _canned_report(three_way=True)
+    assert "encoded" in str(report["timed_span"]) and "decoding" in str(report["timed_span"])
+    assert "compile" in str(report["timed_span"])
+    assert report["warmup_steps"] == 4
+    for name, first in {"vanilla": 100.0, "nogate": 80.0, "wrapper": 50.0}.items():
+        assert report[f"{name}_load_seconds"] == [first + 1000, first + 1001]
+        assert report[f"{name}_encode_seconds"] == [first + 2000, first + 2001]
+        assert report[f"{name}_warmup_seconds"] == [first + 3000, first + 3001]
+
+
+def test_report_states_the_order_scheme_and_the_sequence_really_run() -> None:
+    # bug caught: the planned rotation is printed as if it were what ran (these chunks did not rotate)
+    report = _canned_report(three_way=True)
+    assert "rotated per rep" in str(report["chunk_order"])
+    assert report["chunk_sequence"] == [
+        "vanilla/rep0",
+        "wrapper_nogate/rep0",
+        "wrapper/rep0",
+        "vanilla/rep1",
+        "wrapper_nogate/rep1",
+        "wrapper/rep1",
+    ]
+
+
+def test_report_carries_the_recipe_and_whether_the_encoders_were_released() -> None:
+    # bug caught: the size, prompt or encoder state comes from a constant, not from the recipe that ran
+    portrait = bs._recipe_for("klein-base-9b", portrait=True)
+    chunks = {
+        c: [{**_chunk(c, 0, 10.0, 20.0, 0.5), **br.recipe_stamp(portrait)}] for c in ("vanilla", "wrapper")
+    }
+    report = bs._build_report(
+        all_results=chunks,
+        variant="klein-base-9b",
+        recipe=portrait,
+        reps=1,
+        three_way=False,
+        hardware={},
+        run_start=_NO_START_READING,
+    )
+    assert (report["height"], report["width"], report["num_inference_steps"]) == (1024, 768, 50)
+    assert str(report["prompt"]).startswith("Portrait of a young woman")
+    assert report["encoders_released"] is True
+    assert "memory_saver" not in report
+    assert _canned_report(three_way=False)["encoders_released"] is False
+
+
+def test_report_names_the_threshold_and_the_no_gate_counts() -> None:
+    # bug caught: the threshold stays in the chunk files, or the no-gate counts are the gated run's
+    report = _canned_report(three_way=True)
+    assert report["rel_l1_thresh_used"] == 0.2
+    assert (report["nogate_skipped_counts"], report["nogate_computed_counts"]) == ([0, 0], [23, 23])
+    assert (report["skipped_counts"], report["computed_counts"]) == ([6, 6], [17, 17])
+
+
+def test_report_refuses_chunks_gated_at_different_thresholds() -> None:
+    # bug caught: a default threshold that changed between two invocations is reported as one
+    chunks = {c: [_chunk(c, r, 10.0, 20.0, 0.5) for r in range(2)] for c in ("vanilla", "wrapper")}
+    chunks["wrapper"][1]["stats_summary"] = {
+        **_chunk("wrapper", 1, 1, 1, 1)["stats_summary"],
+        "rel_l1_thresh_used": 0.3,
+    }  # type: ignore[dict-item]
+    with pytest.raises(SystemExit, match="different thresholds.*0.2.*0.3"):
+        bs._build_report(
+            all_results=chunks,
+            variant="flux1-dev",
+            recipe=bs._recipe_for("flux1-dev"),
+            reps=2,
+            three_way=False,
+            hardware={},
+            run_start=_NO_START_READING,
+        )
+
+
+def test_vanilla_over_nogate_is_named_for_what_it_divides() -> None:
+    # bug caught: the old name comes back; for FLUX.1, which mflux does not compile, it says something false
+    report = _canned_report(
+        three_way=True, elapsed={"vanilla": 119.5, "wrapper_nogate": 99.5, "wrapper": 79.5}
+    )
+    assert report["vanilla_over_nogate_ratio"] == 120.0 / 100.0
+    assert report["gating_ratio"] == 100.0 / 80.0
+    assert not [key for key in report if "compile" in key]
+
+
+# 25 steps, 6 skipped: 19 are left, so 25 / 19 = 1.316 is the most that skipping can give. The two reps of a
+# canned report are 1 s apart, hence the half seconds: the medians are 100 against 76, 75 and 77.
+@pytest.mark.parametrize(
+    ("vanilla", "nogate", "wrapper", "above"),
+    [
+        (99.5, 99.5, 75.5, []),
+        (99.5, 99.5, 74.5, ["speedup_median", "gating_ratio"]),
+        (99.5, 99.5, 76.5, []),
+        (99.5, 89.5, 75.5, []),
+        (100.5, 89.5, 75.5, ["speedup_median"]),
+        (89.5, 100.5, 75.5, ["gating_ratio"]),
+    ],
+    ids=["on the limit", "above", "below", "no-gate faster", "only vanilla above", "only no-gate above"],
+)
+def test_a_speedup_above_what_the_skips_allow_is_flagged(
+    vanilla: float, nogate: float, wrapper: float, above: list[str]
+) -> None:
+    """Bugs: a speedup on the limit is flagged, one above it is not, only one of the two baselines is compared, or the
+    report does not say which of them is too large."""
+    elapsed = {"vanilla": vanilla, "wrapper_nogate": nogate, "wrapper": wrapper}
+    report = _canned_report(three_way=True, elapsed=elapsed)
+    assert report["skip_limit"] == 25 / 19
+    assert report["ratios_above_skip_limit"] == above
+    assert report["above_skip_limit"] is bool(above)
+
+
+def test_a_two_way_report_is_flagged_against_plain_mflux() -> None:
+    """Bug: the flag is worked out only when there is a no-gate run."""
+    slow = _canned_report(three_way=False, elapsed={"vanilla": 100.5, "wrapper": 75.5})
+    fast = _canned_report(three_way=False, elapsed={"vanilla": 99.5, "wrapper": 75.5})
+    assert (slow["above_skip_limit"], fast["above_skip_limit"]) == (True, False)
 
 
 # --- the checkpoint each condition loaded ------------------------------------
@@ -367,6 +640,7 @@ def test_three_way_report_schema_4_memory_keys() -> None:
 _QWEN_ORIGINAL = {
     "model_name": "Qwen/Qwen-Image",
     "base_model": "Qwen/Qwen-Image-2512",
+    "weights_repo": "Qwen/Qwen-Image",
     "model_revision": None,
 }
 
@@ -374,17 +648,15 @@ _QWEN_ORIGINAL = {
 def _report_with_checkpoints(checkpoints: dict[tuple[str, int], dict[str, object]]) -> dict[str, object]:
     """A three-way, two-rep report whose chunk (condition, rep) carries checkpoints[(condition, rep)]."""
     all_results = {
-        c: [{**_schema4_chunk(c, r, 10.0 + r, 20.0, 0.5), **checkpoints[(c, r)]} for r in range(2)]
+        c: [{**_chunk(c, r, 10.0 + r, 20.0, 0.5), **checkpoints[(c, r)]} for r in range(2)]
         for c in _CONDITIONS
     }
     return bs._build_report(
         all_results=all_results,
         variant="qwen",
-        num_inference_steps=25,
-        guidance=3.5,
+        recipe=bs._recipe_for("qwen"),
         reps=2,
         three_way=True,
-        bench_dir=bs.REPO_ROOT / "tests" / "_artifacts" / "bench_images" / "qwen",
         hardware={"chip": "test"},
         run_start=_NO_START_READING,
     )
@@ -396,12 +668,14 @@ def test_report_names_the_checkpoint_every_chunk_loaded() -> None:
     pinned = {
         "model_name": "black-forest-labs/FLUX.1-dev",
         "base_model": None,
+        "weights_repo": "black-forest-labs/FLUX.1-dev",
         "model_revision": "3de623fc3c33e44ffbe2bad470d0f45bccf2eb21",
     }
     for checkpoint in (_QWEN_ORIGINAL, pinned):
         report = _report_with_checkpoints({(c, r): checkpoint for c in _CONDITIONS for r in range(2)})
         assert report["model_name"] == checkpoint["model_name"]
         assert report["base_model"] == checkpoint["base_model"]
+        assert report["weights_repo"] == checkpoint["weights_repo"]
         assert report["model_revision"] == checkpoint["model_revision"]
 
 
@@ -410,6 +684,7 @@ def test_report_names_the_checkpoint_every_chunk_loaded() -> None:
     [
         ("model_name", "Qwen/Qwen-Image-2512"),
         ("base_model", "Qwen/Qwen-Image"),
+        ("weights_repo", "mflux-community/qwen-image-2512-mflux-q4"),
         ("model_revision", "25468b98e3276ca6700de15c6628e51b7de54a26"),
     ],
 )
@@ -426,24 +701,23 @@ def test_report_refuses_chunks_that_loaded_different_checkpoints(field: str, oth
     assert "wrapper rep 1" in str(excinfo.value)
 
 
-@pytest.mark.mflux
-def test_checkpoint_fields_come_from_the_loaded_model_config() -> None:
-    # bug caught: the revision is looked up for the base model instead of the repo that was
-    # loaded (Qwen/Qwen-Image is unpinned on mflux 0.24; its base, Qwen-Image-2512, is pinned),
-    # or the name is taken from somewhere other than the loaded model's config
+def test_checkpoint_fields_name_the_config_and_the_weights_that_were_read() -> None:
+    # bug caught: the commit is looked up in mflux's pin table (none for Qwen/Qwen-Image, and the config's own repo
+    # when mflux read a pre-quantized copy), or the name is taken from somewhere other than the loaded model's config
     from types import SimpleNamespace
 
+    from _original_weights import WeightsRead
+
+    weights = WeightsRead()
+    weights.folders.add(Path("/hub/models--org--copy/snapshots") / ("c0ffee" + "0" * 34))
     qwen = SimpleNamespace(
         model_config=SimpleNamespace(model_name="Qwen/Qwen-Image", base_model="Qwen/Qwen-Image-2512")
     )
-    assert bs._checkpoint_fields(qwen) == _QWEN_ORIGINAL
-    dev = SimpleNamespace(
-        model_config=SimpleNamespace(model_name="black-forest-labs/FLUX.1-dev", base_model=None)
-    )
-    assert bs._checkpoint_fields(dev) == {
-        "model_name": "black-forest-labs/FLUX.1-dev",
-        "base_model": None,
-        "model_revision": "3de623fc3c33e44ffbe2bad470d0f45bccf2eb21",
+    assert bs._checkpoint_fields(qwen, weights) == {
+        "model_name": "Qwen/Qwen-Image",
+        "base_model": "Qwen/Qwen-Image-2512",
+        "weights_repo": "org/copy",
+        "model_revision": "c0ffee" + "0" * 34,
     }
 
 
@@ -620,12 +894,11 @@ def test_krea_dev_slug_maps_to_the_variant_and_its_model_card_recipe() -> None:
     assert bs._VARIANT_QUANTIZE["krea-dev"] == 4
 
 
-def test_memory_saver_is_enabled_only_for_the_variant_that_needs_it() -> None:
-    # bug caught: freeing text encoders on every variant (changes nothing for FLUX.1-sized runs
-    # but makes their reports incomparable with the committed ones)
-    assert bs._memory_saver_for("qwen") is True
-    assert bs._memory_saver_for("flux1-dev") is False
-    assert bs._memory_saver_for("krea-dev") is False
+def test_encoders_are_released_only_for_the_variants_that_need_the_room() -> None:
+    # bug caught: releasing text encoders on every variant (their peak is then no longer that of a normal
+    # run), or keeping them on a 9B or Qwen-Image recipe, which then does not fit in 32 GB
+    released = {variant for variant in bs._VARIANT_SLUG_TO_ID if bs._recipe_for(variant).free_encoders}
+    assert released == {"klein-9b", "klein-base-9b", "qwen", "qwen-2512"}
 
 
 def test_memory_saver_is_built_with_the_load_bearing_kwargs() -> None:
@@ -639,7 +912,7 @@ def test_memory_saver_is_built_with_the_load_bearing_kwargs() -> None:
             seen.update(kw)
 
     flux = object()
-    bs._make_memory_saver(flux, _FakeSaver)
+    _memory_saver.make_memory_saver(flux, _FakeSaver)
     assert seen == dict(model=flux, keep_transformer=True, cache_limit_bytes=None, num_seeds=1)
 
 
@@ -711,7 +984,7 @@ def test_hardware_block_of_the_report_carries_the_dirty_files(monkeypatch: pytes
 
 def test_report_has_a_utc_generated_at_from_when_it_was_built() -> None:
     # bug caught: no report-level date, a naive local time, or a date copied from a chunk
-    # (the canned chunks started on 2026-11-10) instead of the moment the report is written
+    # (the canned chunks have fixed start times) instead of the moment the report is written
     before = datetime.now(UTC)
     report = _canned_report(three_way=False)
     after = datetime.now(UTC)

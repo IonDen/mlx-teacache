@@ -47,7 +47,7 @@ The record (`_artifacts/v0.10.0_bench_z_image.json`) has no commit or dirty fiel
 - Skip count stable across reps: 15 of 48 active steps skipped at `rel_l1_thresh=0.12`, never two in a row (max consecutive-skip streak 1). SSIM 0.991 vs vanilla on this prompt; that SSIM comes from the threshold sweep below, not from the bench.
 - v0.7.0 reported 1.17× at this recipe (245.3 s → 209.4 s, `_artifacts/_bench_z_image_v0_7_0.json`, which records mflux 0.17.5 but has no commit or dirty field, no date and no MLX version; its install-time version string names commit c9db998 and marks uncommitted changes at install time). The skip counts are identical (the record stores counts, not which steps were skipped); the cause of the gap is not recorded.
 
-Reproduce with `uv run python scripts/bench_speedup.py --variant z-image --three-way --reps 3 --report out.json`. Full report at `_artifacts/v0.10.0_bench_z_image.json`.
+Run the recipe with `uv run python scripts/bench_speedup.py --variant z-image --three-way --reps 3 --report out.json`; the script now times a different span, so see [Reproduce a row](../benchmarks.md#reproduce-a-row) first. Full report at `_artifacts/v0.10.0_bench_z_image.json`.
 
 An earlier single run at 640×896 and q8 also showed a speedup, but no committed record holds that run. The comparison page has a recorded single run, at a different size: [docs/comparison/z-image-base.md](https://github.com/IonDen/mlx-teacache/blob/main/docs/comparison/z-image-base.md).
 

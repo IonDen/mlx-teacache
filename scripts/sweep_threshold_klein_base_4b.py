@@ -59,6 +59,7 @@ from typing import Any
 import mlx.core as mx
 import numpy as np
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, original_repo, watch_weights
 from PIL import Image
 from skimage.metrics import structural_similarity as ssim
 
@@ -172,7 +173,7 @@ def _gen(flux: Any, *, save_path: Path) -> float:
     mx.synchronize()  # drain submitted GPU work; generate_image already returned a host-side image
     elapsed = time.perf_counter() - start
     save_path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path=str(save_path), export_json_metadata=False)
+    image.save(path=str(save_path), export_json_metadata=False, overwrite=True)
     return elapsed
 
 
@@ -226,13 +227,16 @@ def _run_worker(unit: str, *, chunk_dir: Path, dry_run: bool) -> None:
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
     print(f"[worker {unit}] loading {VARIANT_ID} (quantize=4)...", flush=True)
-    flux = Flux2Klein(quantize=4, model_config=ModelConfig.flux2_klein_base_4b())
+    config = ModelConfig.flux2_klein_base_4b()
+    with watch_weights() as weights:
+        flux = Flux2Klein(quantize=4, model_config=config, model_path=original_repo(config))
     flux.freeze()
 
     if unit == "vanilla":
         van_path = OUT_DIR / "vanilla.png"
         van_t = _gen(flux, save_path=van_path)
-        out.write_text(json.dumps({"unit": "vanilla", "vanilla_seconds": van_t}, indent=2))
+        chunk = {"unit": "vanilla", **weights.record(), "vanilla_seconds": van_t}
+        out.write_text(json.dumps(chunk, indent=2))
         print(
             f"[worker vanilla] {van_t:.2f}s (peak {mx.get_peak_memory() / 1024**3:.2f} GB) -> {out}",
             flush=True,
@@ -256,6 +260,7 @@ def _run_worker(unit: str, *, chunk_dir: Path, dry_run: bool) -> None:
     chunk = {
         "unit": unit,
         "threshold": t,
+        **weights.record(),
         "wrapper_seconds": wrap_t,
         "skipped": skipped,
         "computed": computed,
@@ -306,11 +311,13 @@ def _run_orchestrator(*, chunk_dir: Path, dry_run: bool) -> None:
                 f"Fix the cause and rerun — completed chunks in {chunk_dir} are reused."
             )
 
-    vanilla_seconds = json.loads((chunk_dir / _chunk_filename("vanilla")).read_text())["vanilla_seconds"]
+    vanilla_chunk = json.loads((chunk_dir / _chunk_filename("vanilla")).read_text())
+    vanilla_seconds = vanilla_chunk["vanilla_seconds"]
     threshold_chunks = [
         json.loads((chunk_dir / _chunk_filename(_threshold_name(t))).read_text()) for t in THRESHOLDS
     ]
     summary = _build_summary(threshold_chunks, vanilla_seconds)
+    summary.update(one_weights_record([vanilla_chunk, *threshold_chunks]))
     out = _aggregate_path(chunk_dir, dry_run=dry_run)
     out.write_text(json.dumps(summary, indent=2))
 

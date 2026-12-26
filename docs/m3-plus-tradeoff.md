@@ -38,7 +38,8 @@ against vanilla mflux (`compile_avoidance_ratio` in
 `_artifacts/v0.12.0_bench_klein_base_4b.json` and
 `_artifacts/v0.12.0_bench_klein_base_9b.json`): 1.01× on Klein base 4B, which
 is noise, and a small 1.02× on Klein base 9B. The eager path was no slower, and
-nearly all of the speedup on those recipes comes from skipped steps. Both
+nearly all of the speedup on those recipes comes from skipped steps. Reports
+from the current script call this field `vanilla_over_nogate_ratio`. Both
 records are clean-tree runs at ec4d110 with no date field and no MLX version
 (MLX 0.31.2 per the lock file at ec4d110; the date comes from their chunk
 timestamps). M3 and
@@ -132,12 +133,15 @@ whether you use `scripts/bench_speedup.py` or your own timing harness.
   discard any repetition during which the battery fell into low-power
   territory.
 
-`scripts/bench_speedup.py` in this repo follows the process-isolation and
-environment-capture parts of this protocol: every (variant, condition,
-repetition) triple runs in its own subprocess, and its report includes the
-chip, OS, and package versions alongside the per-condition median. Use it, or
-match its methodology, when submitting a number for a variant already in this
-repo.
+`scripts/bench_speedup.py` in this repo follows much of this protocol. Every
+(variant, condition, repetition) triple runs in its own subprocess, which
+generates a discarded 4-step image before the timed one. Its report lists each
+repetition's seconds and skip counts, the per-condition median, the chip, the
+OS, and the `mlx`, `mflux` and `mlx-teacache` versions. It does not report the
+minimum or the Python version, and it does not check the power supply. Its
+seconds are not comparable with the published ones, which were timed
+[another way](benchmarks.md#reproduce-a-row). Use it, or match its methodology,
+when submitting a number for a variant already in this repo.
 
 ## Future: compile-friendly gating
 

@@ -39,7 +39,7 @@ The record (`_artifacts/v0.12.0_bench_klein_base_9b.json`) names commit ec4d110 
 >
 > (Corrected 2026-11-13: an earlier version of this note said the two runs shared one Python process, so the wrapper inherited a warm allocator. The record shows each ran in its own process. That explanation was wrong.)
 
-Reproduce with `uv run python scripts/bench_speedup.py --variant klein-base-9b --three-way --reps 3 --report out.json`. Full report at `_artifacts/v0.12.0_bench_klein_base_9b.json` (v0.10.0's and v0.6.0's sit alongside it); regenerate side-by-side images with `scripts/bench_comparison.py`.
+Run the recipe with `uv run python scripts/bench_speedup.py --variant klein-base-9b --three-way --reps 3 --report out.json`; the script now times a different span, so see [Reproduce a row](../benchmarks.md#reproduce-a-row) first. Full report at `_artifacts/v0.12.0_bench_klein_base_9b.json` (v0.10.0's and v0.6.0's sit alongside it); regenerate side-by-side images with `scripts/bench_comparison.py`.
 
 ## Coefficient provenance — intentional reuse
 
@@ -58,7 +58,7 @@ If a future release recalibrates 9B-specific coefficients, that test will need t
 
 - **Memory cap hint = 24 GB.** The advisory soft cap the bench and calibration scripts look up for this variant in `scripts/_memory_cap_hints.py` (it is not a config field). The heavy workers pass it to `scripts/_mlx_caps.py::install_caps` before model load. `install_caps` sets three limits: a device-clamped wired cap (the request, capped at 0.85× the machine's recommended working set, so it can never exceed the system wired limit and still works on a 16/24 GB Mac), the 24 GB advisory soft limit, and a bounded MLX cache pool. On a 32 GB M1 Max the clamp puts the wired cap near 21 GB regardless of the request. Lower the hint if you have less than 32 GB or are competing with other memory-heavy processes; see [Memory guardrails](#memory-guardrails) below.
 - Default threshold 0.17 (reuses base-4b's), not the package fallback 0.20.
-- The 1.37× headline number (1.35× from skipped steps × 1.02× from compile avoidance) is reproducible via `scripts/bench_speedup.py --variant klein-base-9b --three-way --reps 3`.
+- The 1.37× headline number (1.35× from skipped steps × 1.02× from compile avoidance) is reproducible via `scripts/bench_speedup.py --variant klein-base-9b --three-way --reps 3` as the script was at the tag `v0.18.2`; it has since [changed what it times](../benchmarks.md#reproduce-a-row).
 
 ## Memory guardrails
 

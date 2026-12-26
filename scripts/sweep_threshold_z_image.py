@@ -29,6 +29,7 @@ from pathlib import Path
 
 import mlx.core as mx
 import numpy as np
+from _original_weights import original_repo, watch_weights
 from PIL import Image
 from skimage.metrics import structural_similarity as ssim
 
@@ -55,7 +56,7 @@ def _gen(flux, *, save_path: Path) -> float:
     mx.synchronize()  # drain submitted GPU work; generate_image already returned a host-side image
     elapsed = time.perf_counter() - start
     save_path.parent.mkdir(parents=True, exist_ok=True)
-    image.save(path=str(save_path), export_json_metadata=False)
+    image.save(path=str(save_path), export_json_metadata=False, overwrite=True)
     return elapsed
 
 
@@ -77,7 +78,9 @@ def main() -> None:
     from mlx_teacache import apply_teacache
 
     print(f"Loading z-image-base (quantize={QUANTIZE})...", flush=True)
-    flux = ZImage(quantize=QUANTIZE, model_config=ModelConfig.z_image())
+    config = ModelConfig.z_image()
+    with watch_weights() as weights:
+        flux = ZImage(quantize=QUANTIZE, model_config=config, model_path=original_repo(config))
     flux.freeze()
 
     print("== Warmup ==", flush=True)
@@ -117,6 +120,7 @@ def main() -> None:
         "num_inference_steps": STEPS,
         "guidance": GUIDANCE,
         "quantize": QUANTIZE,
+        **weights.record(),
         "prompt": PROMPT,
         "seed": SEED,
         "height": HEIGHT,

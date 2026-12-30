@@ -13,6 +13,9 @@ was fit on (see the note above the tuple), so a Krea-specific fit ships.
 
 from typing import Any
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
+
 # Krea's own fit, read verbatim from scripts/_calibration_flux1_krea_dev.json
 # (free fit over 10 prompts x 27 consecutive-step pairs at 28 steps / g=4.5 /
 # 512x512 / q4 / seed 42; R^2 0.6817). FLUX.1-dev's vendored tuple was
@@ -35,6 +38,26 @@ COEFFICIENTS: tuple[float, float, float, float, float] = (
 # intercept (~0.40 predicted change per step, minimum ~0.26 over the calibration
 # trajectories) means the package fallback 0.20 would skip nothing on this model.
 DEFAULT_THRESH: float = 0.30
+
+# The fit, where it came from and its operating point, as one record: what apply() gates with.
+BUILTIN: BuiltinFit = BuiltinFit(
+    coefficients=COEFFICIENTS,
+    provenance=Provenance(
+        source="builtin",
+        revision="in-repo-2026-09-05",
+        calibration_dataset=(
+            "10 prompts x 28 steps x seed=42, M1 Max 32GB, bf16, q4, 512x512, guidance=4.5 "
+            "(scripts/calibrate_flux1.py --model krea-dev); FLUX.1-dev's vendored tuple scored R^2 -496 "
+            "on the same pairs, so Krea ships its own fit"
+        ),
+        fit_metric="numpy.polyfit R^2 on 270 consecutive-step (mod_in, body_out) rel-L1 pairs",
+        fit_metric_value=0.6817,
+        reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_flux1.py",
+        default_thresh=DEFAULT_THRESH,
+    ),
+    default_thresh=DEFAULT_THRESH,
+    calibrated_range=None,
+)
 
 # Black Forest Labs' published recipe for Krea [dev]: 28 steps, guidance 4.5.
 RECIPES: dict[str, dict[str, Any]] = {

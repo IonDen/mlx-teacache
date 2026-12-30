@@ -37,7 +37,10 @@ from mlx_teacache.integrations.mflux.patch import install_proxy_patch
 @dataclass(frozen=True, slots=True, kw_only=True)
 class QwenCalibration:
     """Everything the shared Qwen apply reads per checkpoint: the fit, the range it covers,
-    the default operating point, where the fit came from and the checkpoint it was measured on."""
+    the default operating point, where the fit came from and the checkpoint it was measured on.
+
+    The provenance must have source "builtin" and the same `default_thresh`, otherwise `apply_qwen` raises
+    ValueError."""
 
     variant_id: str
     coefficients: tuple[float, float, float, float, float]

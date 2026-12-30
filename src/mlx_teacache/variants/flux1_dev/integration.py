@@ -1,4 +1,4 @@
-"""FLUX.1 dev integration: its provenance and apply(), which installs the shared FLUX.1
+"""FLUX.1 dev integration: apply(), which installs the shared FLUX.1
 proxy (integrations/mflux/forward_flux1.py) and the lifecycle hooks.
 
 mflux is never imported at module level. The package registry loads
@@ -7,32 +7,14 @@ this lazily, after detect.matches() wins.
 
 from typing import Any
 
-from mlx_teacache._kernel.coefficients import Provenance
-from mlx_teacache._kernel.resolve import BuiltinFit, resolve_rule
+from mlx_teacache._kernel.resolve import resolve_rule
 from mlx_teacache.handle import TeaCacheHandle
 from mlx_teacache.integrations.mflux.forward_flux1 import ProxyFlux1Transformer
 from mlx_teacache.integrations.mflux.patch import install_proxy_patch
 
-from .config import COEFFICIENTS, DEFAULT_THRESH
-
-_PROVENANCE = Provenance(
-    source="builtin",
-    revision="upstream-flux-v1",
-    calibration_dataset="upstream ali-vilab TeaCache (no in-repo calibration)",
-    reference_url="https://github.com/ali-vilab/TeaCache/blob/main/TeaCache4FLUX/teacache_flux.py",
-    default_thresh=DEFAULT_THRESH,
-)
-
+from .config import BUILTIN
 
 # ----- apply() — translated from v0.5.x api.py::apply_teacache FLUX.1 branch -----
-
-
-_BUILTIN = BuiltinFit(
-    coefficients=COEFFICIENTS,
-    provenance=_PROVENANCE,
-    default_thresh=DEFAULT_THRESH,
-    calibrated_range=None,
-)
 
 
 def apply(
@@ -47,7 +29,7 @@ def apply(
     v0.5.x apply_teacache."""
     # FLUX.1 keeps its default threshold whatever the coefficients.
     rule = resolve_rule(
-        rel_l1_thresh=rel_l1_thresh, coefficients=coefficients, builtin=_BUILTIN, policy="variant-default"
+        rel_l1_thresh=rel_l1_thresh, coefficients=coefficients, builtin=BUILTIN, policy="variant-default"
     )
     return install_proxy_patch(
         flux,

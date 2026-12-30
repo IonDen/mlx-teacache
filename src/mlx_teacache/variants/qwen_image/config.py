@@ -31,9 +31,12 @@ speedup comes from the multi-rep bench.
 
 from typing import Any
 
+from mlx_teacache._kernel.coefficients import Provenance
+from mlx_teacache._kernel.resolve import BuiltinFit
+
 # Origin-constrained fit (trailing 0.0 = poly(0) = 0). Signal A, read verbatim
 # from scripts/_calibration_qwen.json; do not hand-edit. A new calibration bumps
-# the integration's provenance revision.
+# the provenance revision in BUILTIN below.
 COEFFICIENTS: tuple[float, float, float, float, float] = (
     -12.954226906135869,
     8.883805167578382,
@@ -53,6 +56,28 @@ CALIBRATED_RANGE: tuple[float, float] = (0.04675976472922664, 0.587799896108221)
 # 2026-09-06): SSIM degrades gracefully with no cliff (0.980 at 0.20, 0.976 at 0.25,
 # 0.967 at 0.30); 33/48 active steps skipped at 0.30, longest streak 4. Reaffirmed.
 DEFAULT_THRESH: float = 0.30
+
+# The fit, where it came from and its operating point, as one record: what apply() gates with.
+BUILTIN: BuiltinFit = BuiltinFit(
+    coefficients=COEFFICIENTS,
+    provenance=Provenance(
+        source="builtin",
+        revision="in-repo-2026-06-17-origin-signalA-768-50",
+        calibration_dataset=(
+            "10 prompts (7 fit / 3 held-out) x 50 steps x seed=42, M1 Max 32GB, q4, "
+            "768x768, guidance=4.0 (CFG), origin-constrained polyfit, chunked per-prompt"
+        ),
+        fit_metric=(
+            "constrained-LSQ R^2 on consecutive-step Signal-A (modulated block-0 input, "
+            "worst-branch body_out) rel-L1 pairs (poly(0)=0)"
+        ),
+        fit_metric_value=0.8490,
+        reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_qwen.py",
+        default_thresh=DEFAULT_THRESH,
+    ),
+    default_thresh=DEFAULT_THRESH,
+    calibrated_range=CALIBRATED_RANGE,
+)
 
 RECIPES: dict[str, dict[str, Any]] = {
     "default": {"num_inference_steps": 50, "guidance": 4.0},

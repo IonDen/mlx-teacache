@@ -105,10 +105,14 @@ def test_a_variant_default_reaches_caller_coefficients_on_the_distilled_klein(
 ) -> None:
     """bug caught: the distilled Klein 4B or 9B resolves with the fallback-for-caller-coefficients policy instead
     of variant-default, so once it ships a default threshold, a caller's own coefficients gate at 0.20 instead of
-    that default. DEFAULT_THRESH is None for both today, so the policy shows only with a default put in."""
+    that default. DEFAULT_THRESH is None for both today, so the policy shows only with a default put in. A bundle's
+    provenance names the same default, so both are replaced."""
     integration = importlib.import_module(module)
+    provenance = dataclasses.replace(integration.BUILTIN.provenance, default_thresh=0.25)
     monkeypatch.setattr(
-        integration, "_BUILTIN", dataclasses.replace(integration._BUILTIN, default_thresh=0.25)
+        integration,
+        "BUILTIN",
+        dataclasses.replace(integration.BUILTIN, provenance=provenance, default_thresh=0.25),
     )
     for coeffs, expected in ((None, 0.25), (_CUSTOM, caller_coeff_thresh)):
         handle = integration.apply(_fake(variant_id), coefficients=coeffs)

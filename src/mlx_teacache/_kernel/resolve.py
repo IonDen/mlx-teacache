@@ -22,12 +22,26 @@ _Coefficients = tuple[float, float, float, float, float]
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BuiltinFit:
-    """A variant's bundled fit: polynomial, provenance, default threshold and calibrated range."""
+    """A variant's built-in calibration: polynomial, provenance, default threshold and calibrated range.
+
+    Each variant's config.py holds one, named ``BUILTIN``. Raises ValueError when the provenance does not
+    describe the bundle: its source is not ``"builtin"`` or it records another default threshold."""
 
     coefficients: _Coefficients
     provenance: Provenance
     default_thresh: float | None
     calibrated_range: tuple[float, float] | None
+
+    def __post_init__(self) -> None:
+        if self.provenance.source != "builtin":
+            raise ValueError(
+                f"a built-in calibration needs provenance source 'builtin', got {self.provenance.source!r}"
+            )
+        if self.provenance.default_thresh != self.default_thresh:
+            raise ValueError(
+                f"provenance default_thresh {self.provenance.default_thresh!r} differs from "
+                f"the calibration's {self.default_thresh!r}"
+            )
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)

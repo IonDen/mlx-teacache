@@ -2,8 +2,11 @@
 checkpoint can reuse the forward with its own fit. Mflux lane: the fake comes from the variant fakes."""
 
 import warnings
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
+
+import pytest
 
 from mlx_teacache import apply_teacache
 from mlx_teacache._kernel.coefficients import Provenance
@@ -58,6 +61,27 @@ def test_caller_coefficients_override_the_calibration_and_drop_its_range():
     assert handle.rel_l1_thresh == 0.20
     assert _gate_handle(flux).calibrated_range is None
     handle.restore()
+
+
+@pytest.mark.parametrize(
+    ("provenance", "fragment"),
+    [
+        pytest.param(Provenance(source="user", default_thresh=0.42), "source", id="user-source"),
+        pytest.param(
+            Provenance(source="builtin", default_thresh=0.25), "default_thresh", id="another-default"
+        ),
+    ],
+)
+def test_a_provenance_that_disagrees_is_refused_before_the_model_is_patched(provenance, fragment):
+    """Bug: apply_qwen patches with a calibration whose provenance is not built-in or records another default
+    threshold, or refuses it only after the transformer, generate_image or the callbacks were touched."""
+    flux = _loaded("Qwen/Qwen-Image")
+    before = dict(vars(flux))
+    with pytest.raises(ValueError, match=fragment):
+        apply_qwen(flux, replace(_calibration(), provenance=provenance))
+    assert vars(flux).keys() == before.keys()
+    assert all(vars(flux)[name] is value for name, value in before.items())
+    assert not any(vars(flux.callbacks).values())
 
 
 def _loaded(model_name: str) -> SimpleNamespace:

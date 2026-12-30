@@ -1,4 +1,4 @@
-"""FLUX.2 Klein base 4B integration: its provenance and apply(), which installs the shared
+"""FLUX.2 Klein base 4B integration: apply(), which installs the shared
 FLUX.2 `_predict` replacement (integrations/mflux/forward_flux2.py).
 
 mflux is never imported at module level. The registry loads this
@@ -7,36 +7,14 @@ lazily, after detect.matches() wins.
 
 from typing import Any
 
-from mlx_teacache._kernel.coefficients import Provenance
-from mlx_teacache._kernel.resolve import BuiltinFit, resolve_rule
+from mlx_teacache._kernel.resolve import resolve_rule
 from mlx_teacache.handle import TeaCacheHandle
 from mlx_teacache.integrations.mflux.forward_flux2 import make_teacache_predict_factory
 from mlx_teacache.integrations.mflux.patch import install_predict_patch
 
-from .config import CALIBRATED_RANGE, COEFFICIENTS, DEFAULT_THRESH
-
-_PROVENANCE = Provenance(
-    source="builtin",
-    revision="in-repo-2026-05-17-origin",
-    calibration_dataset=(
-        "10 prompts × 25 steps × seed=42, M1 Max 32GB, bf16, 512x512, "
-        "guidance=1.0, origin-constrained polyfit"
-    ),
-    fit_metric="constrained-LSQ R^2 on consecutive-step (mod_in, body_out) rel-L1 pairs (poly(0)=0)",
-    fit_metric_value=0.10643408169124158,
-    reference_url="https://github.com/IonDen/mlx-teacache/blob/main/scripts/calibrate_flux2.py",
-    default_thresh=DEFAULT_THRESH,
-)
-
+from .config import BUILTIN
 
 # ---------- apply() — translated from v0.5.x api.py::apply_teacache FLUX.2 branch ----------
-
-_BUILTIN = BuiltinFit(
-    coefficients=COEFFICIENTS,
-    provenance=_PROVENANCE,
-    default_thresh=DEFAULT_THRESH,
-    calibrated_range=CALIBRATED_RANGE,
-)
 
 
 def apply(
@@ -57,7 +35,7 @@ def apply(
     rule = resolve_rule(
         rel_l1_thresh=rel_l1_thresh,
         coefficients=coefficients,
-        builtin=_BUILTIN,
+        builtin=BUILTIN,
         policy="fallback-for-caller-coefficients",
     )
     return install_predict_patch(

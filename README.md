@@ -9,7 +9,7 @@
 [![License: Apache 2.0](https://img.shields.io/pypi/l/mlx-teacache.svg)](https://github.com/IonDen/mlx-teacache/blob/main/LICENSE)
 [![CI](https://github.com/IonDen/mlx-teacache/actions/workflows/ci.yml/badge.svg)](https://github.com/IonDen/mlx-teacache/actions/workflows/ci.yml)
 
-Image models such as FLUX and Qwen-Image build a picture over many steps. By default, [mflux](https://github.com/mflux-community/mflux) runs every step in full on Apple Silicon with MLX, so a picture takes as long as all its steps. `mlx-teacache` skips the costly part of steps that barely change the picture and reuses the previous step's result there ([measured speed-ups](https://github.com/IonDen/mlx-teacache/blob/main/docs/benchmarks.md)).
+Image models such as FLUX and Qwen-Image build a picture over many steps. By default, [mflux](https://github.com/mflux-community/mflux) runs every step in full on Apple Silicon with MLX, so a picture takes as long as all its steps. `mlx-teacache` skips the costly part of steps it estimates will change little, and reuses the last full step's result there ([measured speed-ups](https://github.com/IonDen/mlx-teacache/blob/main/docs/benchmarks.md)).
 
 You need this if you generate images with mflux on an Apple Silicon Mac, with a model that is not distilled (distilled models are trained to finish in a few steps and skip none), at the 25 to 50 steps we measured.
 
@@ -141,7 +141,7 @@ Each variant has its own page under [`docs/variants/`](https://github.com/IonDen
 
 ## When to use mlx-teacache
 
-TeaCache helps when neighboring steps look alike. So far that held for non-distilled models at 25 to 50 steps, as measured.
+TeaCache helps when its estimate of the change stays under the threshold on some steps. So far that held for every non-distilled model we measured, at 25 to 50 steps.
 
 - Use it for `qwen-image` at 50 steps with CFG, `flux2-klein-base-9b` and `flux2-klein-base-4b` at 25-50 steps with or without CFG, `z-image-base` at 50 steps with CFG, `flux1-dev` at 25-50 steps, and `flux1-krea-dev` at its 28-step recipe. [COMPARISON.md](https://github.com/IonDen/mlx-teacache/blob/main/COMPARISON.md) shows one scene per model. `qwen-image-2512` is calibrated but has no speed measurement yet.
 - Do not use it on the distilled models: `flux1-schnell`, `flux2-klein-4b` and `flux2-klein-9b`. The gate skips zero steps there and adds a small overhead (not measured on its own), so run plain mflux; `apply_teacache` warns. The [research note](https://ineshin.space/papers/why-teacache-does-not-engage-on-short-distilled-schedules/) explains why.

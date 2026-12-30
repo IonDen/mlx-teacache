@@ -2,7 +2,7 @@
 
 How `mlx-teacache` is put together, for anyone reading the source or adding a variant. The user-facing "How it works" summary lives on the [how-it-works page](how-it-works.md); this page is the contributor's map.
 
-The whole library is one idea applied per model: run the expensive transformer body only on the steps that matter, reuse the previous step's body output on the rest, and decide which is which with a small polynomial gate. Everything below is the machinery that makes that safe to drop into mflux and easy to extend.
+The whole library is one idea applied per model: run the expensive transformer body on the first and last steps and whenever a small polynomial gate's running estimate of the change calls for it, and reuse the last computed step's residual on the other steps. Everything below is the machinery that makes that safe to drop into mflux and easy to extend.
 
 ## The public entry: `apply_teacache`
 

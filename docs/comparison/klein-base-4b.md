@@ -47,7 +47,7 @@ At its matching 512² recipe, [footnote ³](../benchmarks.md#benchmarks) splits 
 
 On this run the gate skips 11 of 50 steps, most of them in the first half of the schedule. The scene holds, down to the shoes and laces, but two things change in B: she squints with her eyes nearly closed, and a second ball appears beside the racket. Both come from steps skipped at the library's default threshold (0.17), which is what this page shows.
 
-This run's report gives the version string 0.11.2.dev1+g992128837.d20260925, which is fixed when the package is installed. From 0.12.0 the gate no longer skips a step whose input change is smaller than anything in its calibration. A replay of this run's gate predicts one fewer skip (10 of 50) with 0.12.0, and several of the early skips land a step later, so B would come out slightly different.
+This run's report gives the version string 0.11.2.dev1+g992128837.d20260925, which is fixed when the package is installed. From 0.12.0 an input change smaller than anything in the calibration is priced at 0.144, like the smallest calibrated one, instead of as almost nothing. Such a step can still be skipped, but at the 0.17 default there is no room left for a second skip in a row. A replay of this run's gate predicts one fewer skip (10 of 50) with 0.12.0, and several of the early skips land a step later, so B would come out slightly different.
 
 ### Reproduce
 

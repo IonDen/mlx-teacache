@@ -100,7 +100,7 @@ Base Klein with TeaCache is not a substitute for the distilled model on speed al
 
 ## What is excluded and why
 
-This page skips two kinds of runs. `flux1-schnell` and the distilled FLUX.2 Klein variants (4B and 9B) finish in four to eight steps, too few for the gate to find any pair of steps alike enough to skip, so TeaCache buys nothing there and only adds its own small per-step check. FLUX.2 Klein base without guidance (`guidance=1.0`) is a similar non-case: the base model needs classifier-free guidance to look right, so a no-guidance run is a misuse of the model, not a fair comparison.
+This page skips two kinds of runs. `flux1-schnell` and the distilled FLUX.2 Klein variants (4B and 9B) finish in four to eight steps. On distilled Klein the estimated change is above the threshold on every step. TeaCache buys nothing on these models and only adds its own small per-step check. FLUX.2 Klein base without guidance (`guidance=1.0`) is a similar non-case: the base model needs classifier-free guidance to look right, so a no-guidance run is a misuse of the model, not a fair comparison.
 
 ## Reproduce
 

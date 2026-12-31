@@ -119,7 +119,7 @@ def zimage_base() -> Any:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.z_image.variants.z_image import ZImage
 
-    flux = ZImage(quantize=8, model_config=ModelConfig.z_image())
+    flux = ZImage(quantize=8, model_config=ModelConfig.z_image(), model_path="Tongyi-MAI/Z-Image")
     flux.freeze()
     # mflux < 0.20 builds RopeEmbedder.freqs_cis as lazy arrays it never evaluates
     # (0.20 evaluates them in RopeEmbedder.__init__, mflux #714, so the eval below

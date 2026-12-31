@@ -34,6 +34,7 @@ from typing import Any
 import mlx.core as mx
 import mlx.nn as nn
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, original_repo, watch_weights
 from calibrate_flux2 import CALIBRATION_PROMPTS, _fit_polynomial
 
 from mlx_teacache._kernel.gate import mean_abs_rel_l1, poly_eval
@@ -236,7 +237,7 @@ def _load_flux(model: str) -> Any:
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
     cfg = {"dev": ModelConfig.dev, "krea-dev": ModelConfig.krea_dev}[model]()
-    flux = Flux1(quantize=QUANTIZE, model_config=cfg)
+    flux = Flux1(quantize=QUANTIZE, model_config=cfg, model_path=original_repo(cfg))
     flux.freeze()
     return flux
 
@@ -264,7 +265,7 @@ def _generate(flux: Any, *, prompt: str, model: str, save_path: Path | None = No
     elapsed = time.perf_counter() - start
     if save_path is not None:
         save_path.parent.mkdir(parents=True, exist_ok=True)
-        image.save(path=str(save_path), export_json_metadata=False)
+        image.save(path=str(save_path), export_json_metadata=False, overwrite=True)
     return elapsed
 
 
@@ -286,7 +287,8 @@ def _capture_worker(model: str, prompt_idx: int, *, chunk_dir: Path, dry_run: bo
         print(f"[worker {model}/{prompt_idx}] dry-run chunk -> {out}", flush=True)
         return
     _guard(f"calibrate_flux1-{model}-prompt{prompt_idx}", chunk_dir)
-    flux = _load_flux(model)
+    with watch_weights() as weights:
+        flux = _load_flux(model)
     reducer = _Flux1PairReducer()
     original = flux.transformer
     flux.transformer = _RecordingFlux1Transformer(original, reducer)
@@ -307,6 +309,7 @@ def _capture_worker(model: str, prompt_idx: int, *, chunk_dir: Path, dry_run: bo
                 "height": HEIGHT,
                 "width": WIDTH,
                 "seed": SEED,
+                **weights.record(),
                 "elapsed_s": elapsed,
                 "peak_memory_gb": mx.get_peak_memory() / 1024**3,
                 "pairs": [[x, y] for x, y in pairs],
@@ -352,10 +355,12 @@ def _sweep_worker(model: str, unit: str, *, chunk_dir: Path, dry_run: bool) -> N
     from mlx_teacache import apply_teacache
 
     _guard(f"calibrate_flux1-{model}-sweep-{unit}", chunk_dir)
-    flux = _load_flux(model)
+    with watch_weights() as weights:
+        flux = _load_flux(model)
     if unit == "vanilla":
         seconds = _generate(flux, prompt=SWEEP_PROMPT, model=model, save_path=img_dir / "vanilla.png")
-        out.write_text(json.dumps({"unit": unit, "vanilla_seconds": seconds}, indent=2))
+        chunk = {"unit": unit, **weights.record(), "vanilla_seconds": seconds}
+        out.write_text(json.dumps(chunk, indent=2))
         print(f"[worker {model}/vanilla] {seconds:.1f}s -> {out}", flush=True)
         return
     t = float(unit[1:])
@@ -376,6 +381,7 @@ def _sweep_worker(model: str, unit: str, *, chunk_dir: Path, dry_run: bool) -> N
             {
                 "unit": unit,
                 "threshold": t,
+                **weights.record(),
                 "wrapper_seconds": seconds,
                 "skipped": skipped,
                 "computed": computed,
@@ -435,6 +441,9 @@ def _run_capture(
     if _pending_prompt_indices(chunk_dir, model, n_prompts):
         print("[orchestrator] PARTIAL: prompts remain; re-invoke to continue", flush=True)
         return PARTIAL_EXIT_CODE
+    weights = one_weights_record(
+        [json.loads((chunk_dir / _chunk_filename(model, i)).read_text()) for i in range(n_prompts)]
+    )
     xs, ys = _aggregate_pairs(chunk_dir, model, n_prompts)
     coeffs, r2 = _fit_polynomial(xs, ys, fit_mode=fit_mode)
     result: dict[str, Any] = {
@@ -444,6 +453,7 @@ def _run_capture(
         "height": HEIGHT,
         "width": WIDTH,
         "seed": SEED,
+        **weights,
         "n_prompts": n_prompts,
         "n_pairs": len(xs),
         "fit_mode": fit_mode,
@@ -496,9 +506,10 @@ def _run_sweep(
     if [u for u in units if not (chunk_dir / _sweep_chunk_filename(model, u)).exists()]:
         print("[orchestrator] PARTIAL: units remain; re-invoke to continue", flush=True)
         return PARTIAL_EXIT_CODE
-    vanilla = json.loads((chunk_dir / _sweep_chunk_filename(model, "vanilla")).read_text())["vanilla_seconds"]
+    vanilla = json.loads((chunk_dir / _sweep_chunk_filename(model, "vanilla")).read_text())
     chunks = [json.loads((chunk_dir / _sweep_chunk_filename(model, u)).read_text()) for u in units[1:]]
-    summary = _build_sweep_summary(chunks, vanilla, model=model)
+    summary = _build_sweep_summary(chunks, vanilla["vanilla_seconds"], model=model)
+    summary.update(one_weights_record([vanilla, *chunks]))
     out = chunk_dir / "sweep_summary.json"
     out.write_text(json.dumps(summary, indent=2))
     for r in summary["thresholds"]:

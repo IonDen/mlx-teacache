@@ -208,9 +208,16 @@ jobs:
       - name: Install uv
         run: pip install uv
       - name: Audit the locked dependency set
+        # CVE-2026-145808, transformers: `transformers serve`, which nothing here runs, can be made to load
+        # models it should refuse. No fix can be installed as of 2026-12-30: 5.25.0 has it but needs
+        # huggingface-hub >=2.4, and mflux 0.25.0 allows only <2. Ends with the first mflux release that
+        # allows huggingface-hub 2.4 or later; look again by 2027-01-31.
+        # CVE-2026-137940, pillow: a crash in ImageMath integer division on a crafted image; nothing here
+        # uses ImageMath. No fix exists as of 2026-12-30: 13.0.0 is the newest release and is affected.
+        # Ends with the first fixed release; look again by 2027-01-31.
         run: |
           uv export --frozen --all-groups --all-extras --no-hashes > "$RUNNER_TEMP/req.txt"
-          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --desc off
+          uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --desc off --ignore-vuln CVE-2026-145808 --ignore-vuln CVE-2026-137940
 
   coverage:
     needs: [test-pure-core, test-mflux]

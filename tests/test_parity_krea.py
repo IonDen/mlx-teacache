@@ -78,7 +78,9 @@ def krea_dev() -> Any:
     from mflux.models.common.config.model_config import ModelConfig
     from mflux.models.flux.variants.txt2img.flux import Flux1
 
-    flux = Flux1(quantize=4, model_config=ModelConfig.krea_dev())
+    flux = Flux1(
+        quantize=4, model_config=ModelConfig.krea_dev(), model_path="black-forest-labs/FLUX.1-Krea-dev"
+    )
     flux.freeze()
     return flux
 

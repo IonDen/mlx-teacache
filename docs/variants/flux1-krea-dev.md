@@ -53,10 +53,12 @@ The record names commit 040056a, notes uncommitted changes in the working tree w
 
 ## Reproduce
 
+`bench_speedup.py` now times a different span than it did for the table above: see [Reproduce a row](../benchmarks.md#reproduce-a-row).
+
 ```bash
 uv run python scripts/calibrate_flux1.py --model krea-dev --max-prompts 1        # capture, one prompt per invocation
 uv run python scripts/calibrate_flux1.py --model krea-dev --score-coefficients 498.651651244,-283.781631,55.8554382,-3.82021401,0.264230861
 uv run python scripts/calibrate_flux1.py --model krea-dev --sweep 0.30,0.35,0.40,0.60,0.80 --max-units 1
-uv run python scripts/bench_speedup.py --variant krea-dev --three-way --reps 3 --max-chunks 1 --report out.json
+uv run python scripts/bench_speedup.py --variant krea-dev --three-way --reps 3 --max-chunks 3 --report out.json
 uv run pytest tests/test_parity_krea.py -m parity
 ```

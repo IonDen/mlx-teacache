@@ -35,6 +35,7 @@ from _comparison_recipes import Recipe, prompt_for
 from _comparison_sheet import frame_paths
 from _comparison_steps import medians_by_kind, preview_subtracted_speedup, steady_state_speedup
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, watch_weights
 
 PARTIAL_EXIT_CODE = 3
 
@@ -130,6 +131,7 @@ def quality_probe_record(
         "steps": recipe.steps,
         "guidance": recipe.guidance,
         "quantize": recipe.quantize,
+        **one_weights_record([result]),
         "prompt": prompt_for(recipe),
         "negative_prompt": recipe.negative_prompt,
         "negative_used": negative_used_for(recipe),
@@ -263,6 +265,7 @@ def assemble_entry(
         "variant_id": recipe.variant_id,
         "display_name": recipe.display_name,
         "checkpoint": recipe.checkpoint,
+        **one_weights_record([a, b]),
         "decoder": recipe.decoder,
         "bench_report": recipe.bench_report,
         "steps": recipe.steps,
@@ -453,7 +456,8 @@ def _run_generation(
     try:
         # Load: encoders first; the denoiser waits until the encoders are gone where the recipe frees them.
         t0 = time.perf_counter()
-        flux = load_model(recipe)
+        with watch_weights() as weights:
+            flux = load_model(recipe)
         evaluate_modules(flux, ENCODER_ATTRS)
         preview = LivePreviewCallback(
             flux=flux,
@@ -546,6 +550,7 @@ def _run_generation(
         "memory": memory,
         "frames": len(preview.saved_paths),
         "released_encoders": released,
+        **weights.record(),
         "mlx_teacache_version": _mlx_teacache_version(),
     }
     if handle is not None:
@@ -788,6 +793,7 @@ def merge_probe_results(a: dict[str, Any], b: dict[str, Any]) -> dict[str, Any]:
     if "aborted" in b:
         return b
     return {
+        **one_weights_record([a, b]),
         "mlx_peak_load_bytes": max(a["mlx_peak_load_bytes"], b["mlx_peak_load_bytes"]),
         "mlx_peak_encode_bytes": max(a["mlx_peak_encode_bytes"], b["mlx_peak_encode_bytes"]),
         "mlx_peak_generation_bytes": max(a["mlx_peak_generation_bytes"], b["mlx_peak_generation_bytes"]),
@@ -830,6 +836,7 @@ def probe_record_from_worker(
         peak_footprint_bytes=memory["peak_footprint_bytes"],
     )
     record["memory"] = memory
+    record.update(one_weights_record([result]))
     return record
 
 

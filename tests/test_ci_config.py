@@ -699,11 +699,46 @@ def test_ci_runs_a_non_blocking_fast_lane_against_mflux_main() -> None:
 
 
 def test_audit_checks_every_locked_package() -> None:
-    """Bug: a package exclusion stays in the audit step after its reason is gone (the pillow 12 skip,
-    `grep -v '^pillow=='` on the exported requirements), so that package's advisories are never reported."""
-    block = [ln.strip() for ln in _job_block(_CI_WORKFLOW.read_text(), "audit")]
-    touching_req = [ln for ln in block if "req" in ln]
-    assert touching_req == [
+    """Bug: an extra command in the audit step hides advisories: one that drops a package from the exported
+    requirements (`sed -i '/^pillow==/d' "$RUNNER_TEMP"/*.txt`), or an `exit 0` before pip-audit runs."""
+    lines = _job_block(_CI_WORKFLOW.read_text(), "audit")
+    step = _step_block(lines, lines.index("      - name: Audit the locked dependency set"))
+    script = [ln.strip() for ln in step[step.index("        run: |") + 1 :] if ln.strip()]
+    assert script == [
         'uv export --frozen --all-groups --all-extras --no-hashes > "$RUNNER_TEMP/req.txt"',
-        'uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --desc off',
+        'uvx pip-audit -r "$RUNNER_TEMP/req.txt" --no-deps --disable-pip --desc off'
+        " --ignore-vuln CVE-2026-145808 --ignore-vuln CVE-2026-137940",
     ]
+
+
+def _audit_exception_comments(workflow: str) -> dict[str, str]:
+    """Advisory id -> its comment in the audit job: from the line that opens with the id to the next id or live line."""
+    job = re.search(r"^  audit:\n(.*?)(?=^ {0,2}\S|\Z)", workflow, re.MULTILINE | re.DOTALL)
+    assert job is not None
+    comments: dict[str, str] = {}
+    current = None
+    for line in job.group(1).splitlines():
+        if not line.strip().startswith("#"):
+            current = None
+            continue
+        text = line.strip().lstrip("# ")
+        if opening := re.match(r"(?:CVE|GHSA|PYSEC)-[\w-]+", text):
+            current = opening.group(0)
+            comments[current] = text
+        elif current is not None:
+            comments[current] += f" {text}"
+    return comments
+
+
+def test_audit_ignores_exactly_two_advisories_each_with_an_end() -> None:
+    """Bug: a third id slips into the audit's ignore list, or an exception has no stated end or no look-again date."""
+    workflow = _CI_WORKFLOW.read_text()
+    ignored = re.findall(r"--ignore-vuln[ =](\S+)", "\n".join(_job_block(workflow, "audit")))
+    assert sorted(ignored) == ["CVE-2026-137940", "CVE-2026-145808"]
+    comments = _audit_exception_comments(workflow)
+    assert sorted(comments) == ["CVE-2026-137940", "CVE-2026-145808"]
+    for advisory, comment in comments.items():
+        assert re.search(r"\bEnds with \w", comment), f"{advisory} has no end condition: {comment}"
+        assert re.search(r"\blook again by \d{4}-\d{2}-\d{2}\b", comment), (
+            f"{advisory} has no look-again date: {comment}"
+        )

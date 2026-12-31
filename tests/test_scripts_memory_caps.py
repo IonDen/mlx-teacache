@@ -238,9 +238,10 @@ def test_no_script_uses_a_dummy_eval_as_a_sync() -> None:
 def test_bench_workers_read_one_peak_without_a_reset() -> None:
     # bug caught: the reset after the load returns, so the run's peak no longer covers the weight
     # materialisation that happens inside the first generation (schema 4 reads one lifetime peak)
+    # bench_speedup.py may reset: it evaluates the weights first and keeps the larger of both peaks
     offenders = [
         name
-        for name in ("bench_speedup.py", "bench_klein_base_vs_distilled.py")
+        for name in ("bench_klein_base_vs_distilled.py",)
         if "reset_peak_memory" in scan((SCRIPTS / name).read_text()).called
     ]
     assert offenders == [], offenders

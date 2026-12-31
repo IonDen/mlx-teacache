@@ -65,6 +65,7 @@ from typing import Any
 import mlx.core as mx
 import numpy as np
 from _mlx_watchdog import WATCHDOG_EXIT_CODE
+from _original_weights import one_weights_record, original_repo, watch_weights
 
 from mlx_teacache._kernel.gate import mean_abs_rel_l1  # the RUNTIME gate signal fn
 from mlx_teacache.integrations.mflux.forward_flux2 import (
@@ -551,7 +552,9 @@ def _run_worker(
     from mflux.models.flux2.variants.txt2img.flux2_klein import Flux2Klein
 
     print(f"[worker {idx}] loading {variant_id} (quantize=4) for {prompt!r} ...", flush=True)
-    flux = Flux2Klein(quantize=4, model_config=variant_cfg["model_config_factory"]())
+    config = variant_cfg["model_config_factory"]()
+    with watch_weights() as weights:
+        flux = Flux2Klein(quantize=4, model_config=config, model_path=original_repo(config))
     flux.freeze()
 
     reducer = _capture_one_prompt(flux, prompt, num_inference_steps=num_inference_steps, guidance=guidance)
@@ -559,7 +562,7 @@ def _run_worker(
         f"expected {num_inference_steps} captures, got {reducer.steps}"
     )
 
-    chunk = _chunk_from_reducer(reducer, idx=idx, prompt=prompt)
+    chunk = {**_chunk_from_reducer(reducer, idx=idx, prompt=prompt), **weights.record()}
     out.write_text(json.dumps(chunk, indent=2))
     print(f"[worker {idx}] wrote {out} (peak {mx.get_peak_memory() / 1024**3:.2f} GB)", flush=True)
 
@@ -623,6 +626,7 @@ def _run_orchestrator(
     print(f"\nCaptured {n_prompts} prompts in {elapsed:.1f}s ({len(pending)} run this pass)")
 
     chunks = [json.loads((chunk_dir / _chunk_filename(variant, i)).read_text()) for i in range(n_prompts)]
+    weights = one_weights_record(chunks)
     cfg_capture = guidance > 1.0
     acc = _accumulate_chunks(chunks, cfg=cfg_capture, fit_branch_policy=fit_branch_policy)
     xs, ys = acc["xs"], acc["ys"]
@@ -642,6 +646,7 @@ def _run_orchestrator(
         "width": WIDTH,
         "guidance": guidance,
         "seed": SEED,
+        **weights,
         "num_prompts": n_prompts,
         "num_pairs": len(xs),
         "elapsed_seconds": elapsed,
